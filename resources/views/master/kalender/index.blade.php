@@ -1,0 +1,285 @@
+@extends('layouts.app')
+@section('titlepage', 'Kalender & Hari Larangan Izin')
+
+@php
+    $themeColor1 = $general_setting->theme_color_1 ?? '#C2185B';
+    $themeColor2 = $general_setting->theme_color_2 ?? '#880E4F';
+    $hariNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+@endphp
+
+@section('content')
+<div class="w-full space-y-3.5">
+
+    <!-- 1. PAGE HEADER -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+        <div>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <i data-lucide="calendar-range" class="w-5 h-5" style="color: {{ $themeColor1 }};"></i>
+                <span>Kalender &amp; Hari Larangan Izin</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">Kelola libur nasional per kategori karyawan dan aturan hari larangan izin SOP</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-bs-toggle="modal" data-bs-target="#modalLarangan"
+                    class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs cursor-pointer">
+                <i data-lucide="ban" class="w-3.5 h-3.5 text-rose-500"></i><span>Tambah Hari Larangan</span>
+            </button>
+            <button type="button" data-bs-toggle="modal" data-bs-target="#modalLibur"
+                    class="inline-flex items-center gap-1.5 h-[34px] px-4 text-white font-bold rounded-lg text-xs cursor-pointer"
+                    style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Tambah Hari Libur</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. STATISTIC STRIP -->
+    <div class="relative overflow-hidden rounded-xl text-white shadow-xs"
+         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+        <div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Hari Libur Terdaftar</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $libur->count() }} Hari</span>
+                    <span class="text-[10px] text-white/55 block">Semua / Kecuali Host / Kantor saja</span>
+                </div>
+                <i data-lucide="calendar-check" class="w-9 h-9 text-white/[0.14]"></i>
+            </div>
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Aturan Hari Larangan Izin</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $larangan->count() }} Aturan</span>
+                    <span class="text-[10px] text-white/55 block">Tanggal kembar, Senin, Kamis, Sabtu, Minggu</span>
+                </div>
+                <i data-lucide="ban" class="w-9 h-9 text-white/[0.14]"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. TABEL HARI LARANGAN IZIN -->
+    <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+                <thead>
+                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
+                        <th colspan="7" class="px-3.5 py-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold flex items-center gap-2"><i data-lucide="ban" class="w-3.5 h-3.5 text-white/80"></i> Daftar Hari Larangan Izin (SOP)</span>
+                                <span class="text-[11px] font-mono-num text-white/80">Total: {{ $larangan->count() }}</span>
+                            </div>
+                        </th>
+                    </tr>
+                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
+                        <th class="py-2 px-3 text-center w-12">No</th>
+                        <th class="py-2 px-3">Aturan</th>
+                        <th class="py-2 px-3">Tipe / Hari</th>
+                        <th class="py-2 px-3">Berlaku Untuk</th>
+                        <th class="py-2 px-3">Dikecualikan</th>
+                        <th class="py-2 px-3 text-center">Status</th>
+                        <th class="py-2 px-3 text-center w-20">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                    @foreach($larangan as $l)
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-1.5 px-3 text-center font-mono-num text-slate-500">{{ $loop->iteration }}</td>
+                            <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $l->nama_aturan }}</td>
+                            <td class="py-1.5 px-3">
+                                <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10.5px]">
+                                    {{ $l->hari_ke ? ($hariNames[$l->hari_ke] ?? '-') : str_replace('_', ' ', ucfirst($l->tipe_aturan)) }}
+                                </span>
+                            </td>
+                            <td class="py-1.5 px-3 text-slate-700 font-medium">{{ $l->berlaku_untuk }}</td>
+                            <td class="py-1.5 px-3 text-slate-500">{{ $l->dikecualikan ?? '-' }}</td>
+                            <td class="py-1.5 px-3 text-center">
+                                <form action="{{ route('aturan.toggle', ['larangan', $l->id]) }}" method="POST" class="inline-flex m-0 p-0">
+                                    @csrf
+                                    <button type="submit" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold cursor-pointer transition {{ $l->is_aktif ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200' }}">
+                                        {{ $l->is_aktif ? 'Aktif' : 'Nonaktif' }}
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="py-1.5 px-3 text-center">
+                                <form action="{{ route('kalender.larangan.destroy', $l) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 4. TABEL HARI LIBUR -->
+    <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+                <thead>
+                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
+                        <th colspan="6" class="px-3.5 py-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold flex items-center gap-2"><i data-lucide="calendar-check" class="w-3.5 h-3.5 text-white/80"></i> Kalender Hari Libur / Cuti Bersama</span>
+                                <span class="text-[11px] font-mono-num text-white/80">Total: {{ $libur->count() }}</span>
+                            </div>
+                        </th>
+                    </tr>
+                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
+                        <th class="py-2 px-3 text-center w-12">No</th>
+                        <th class="py-2 px-3">Tanggal</th>
+                        <th class="py-2 px-3">Nama Libur</th>
+                        <th class="py-2 px-3">Cakupan Karyawan</th>
+                        <th class="py-2 px-3 text-center">Status</th>
+                        <th class="py-2 px-3 text-center w-20">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                    @forelse($libur as $hl)
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-1.5 px-3 text-center font-mono-num text-slate-500">{{ $loop->iteration }}</td>
+                            <td class="py-1.5 px-3 font-mono-num font-bold text-slate-800">{{ $hl->tanggal->format('d/m/Y') }}</td>
+                            <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $hl->nama_libur }}</td>
+                            <td class="py-1.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10.5px]">{{ str_replace('_', ' ', ucfirst($hl->cakupan_karyawan)) }}</span></td>
+                            <td class="py-1.5 px-3 text-center">
+                                <form action="{{ route('aturan.toggle', ['libur', $hl->id]) }}" method="POST" class="inline-flex m-0 p-0">
+                                    @csrf
+                                    <button type="submit" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold cursor-pointer transition {{ $hl->is_aktif ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200' }}">
+                                        {{ $hl->is_aktif ? 'Aktif' : 'Nonaktif' }}
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="py-1.5 px-3 text-center">
+                                <form action="{{ route('kalender.libur.destroy', $hl) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Belum ada hari libur ditambahkan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL LIBUR -->
+<div class="modal fade" id="modalLibur" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Tambah Hari Libur</h5>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form action="{{ route('kalender.libur.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                    @csrf
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="tanggal" data-required="Tanggal wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Libur <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="nama_libur" data-required="Nama libur wajib diisi" placeholder="Contoh: Hari Raya Idul Fitri" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Berlaku Untuk <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
+                            <select name="cakupan_karyawan" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                            <option value="semua">Semua Karyawan (Idul Fitri)</option>
+                            <option value="kecuali_host">Semua Kecuali Host Live (Idul Adha)</option>
+                            <option value="staff_kantor_saja">Staff Kantor Saja (Libur Nasional Lain)</option>
+                        </select>
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold cursor-pointer" style="background-color: {{ $themeColor1 }};">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL LARANGAN -->
+<div class="modal fade" id="modalLarangan" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Tambah Aturan Hari Larangan Izin</h5>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form action="{{ route('kalender.larangan.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                    @csrf
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Aturan <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="nama_aturan" data-required="Nama aturan wajib diisi" placeholder="Contoh: Hari Event Payday" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tipe</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i></div>
+                                <select name="tipe_aturan" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <option value="hari_mingguan">Hari Mingguan</option>
+                                <option value="tanggal_kembar">Tanggal Kembar</option>
+                                <option value="tanggal_khusus">Tanggal Khusus</option>
+                            </select>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Hari Ke (1=Senin..7=Minggu)</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar-days" class="w-3.5 h-3.5"></i></div>
+                                <input type="number" name="hari_ke" min="1" max="7" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Berlaku Untuk <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="users" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="berlaku_untuk" data-required="Berlaku untuk siapa wajib diisi" placeholder="Contoh: Semua Staff Kantor" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Dikecualikan</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user-x" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="dikecualikan" placeholder="Contoh: Content Creator, Host Live" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                        </div>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold cursor-pointer" style="background-color: {{ $themeColor1 }};">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('myscript')
+<script>
+    $('.delete-confirm-form').on('submit', function (e) {
+        e.preventDefault();
+        const form = this;
+        Swal.fire({ title: 'Hapus data ini?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: 'Ya, Hapus!' }).then((r) => { if (r.isConfirmed) form.submit(); });
+    });
+</script>
+@endpush
