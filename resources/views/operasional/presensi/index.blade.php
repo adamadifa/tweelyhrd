@@ -195,6 +195,24 @@
                                 data-cabang-radius="{{ $cb->radius_cabang ?? 100 }}">
                             <i data-lucide="map-pin" class="w-3 h-3"></i><span>Detail</span>
                         </button>
+                        @can('operasional.koreksi_presensi')
+                        <button type="button"
+                            class="btnEditPresensi h-7 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                            data-url="{{ route('presensi.update', $p->id) }}"
+                            data-nama="{{ $p->karyawan->nama_lengkap ?? '-' }}"
+                            data-nik="{{ $p->karyawan->nik ?? '-' }}"
+                            data-kategori="{{ ($p->karyawan->kategori_kerja ?? '') === 'content_creator' ? 'Content Creator' : 'Staff Kantor' }}"
+                            data-karyawan="{{ $p->karyawan_id }}"
+                            data-tanggal="{{ $p->tanggal ? \Carbon\Carbon::parse($p->tanggal)->format('Y-m-d') : '' }}"
+                            data-status="{{ $p->status }}"
+                            data-masuk="{{ $p->jam_masuk ? substr($p->jam_masuk, 0, 5) : '' }}"
+                            data-pulang="{{ $p->jam_pulang ? substr($p->jam_pulang, 0, 5) : '' }}"
+                            data-ist-out="{{ $p->jam_istirahat_keluar ? substr($p->jam_istirahat_keluar, 0, 5) : '' }}"
+                            data-ist-in="{{ $p->jam_istirahat_masuk ? substr($p->jam_istirahat_masuk, 0, 5) : '' }}"
+                            data-ket="{{ $p->keterangan }}">
+                            <i data-lucide="pencil" class="w-3 h-3"></i><span>Koreksi</span>
+                        </button>
+                        @endcan
                         <form action="{{ route('presensi.destroy', $p) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
                             @csrf @method('DELETE')
                             <button type="submit" class="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center cursor-pointer transition" title="Hapus">
@@ -278,16 +296,30 @@
                     <thead>
                         <tr class="text-white" style="background-color: {{ $themeColor1 }};">
                             <th colspan="{{ count($weeks) + 3 }}" class="px-3.5 py-2">
-                                <div class="flex items-center justify-between">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
                                     <span class="text-xs font-bold flex items-center gap-2"><i data-lucide="video" class="w-3.5 h-3.5"></i> Rekap Mingguan Content Creator (Target Minimal {{ $ccTargetMinggu }} Hari/Minggu)</span>
-                                    <span class="text-[11px] text-white/80">Senin – Minggu</span>
+                                    <span class="text-[11px] text-white/85">
+                                        @php
+                                            $parsialLabel = match($ccParsialMode ?? 'prorata') {
+                                                'abaikan_parsial' => 'Abaikan Minggu Parsial',
+                                                'gabung_lintas_bulan' => 'Gabung Lintas Bulan',
+                                                default => 'Prorata Minggu Parsial',
+                                            };
+                                        @endphp
+                                        Senin–Minggu · {{ $parsialLabel }} · {{ ($ccKompensasi ?? false) ? 'Kompensasi Aktif' : 'Hitung Terpisah' }}
+                                    </span>
                                 </div>
                             </th>
                         </tr>
                         <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
                             <th class="py-2 px-3">Nama Content Creator</th>
                             @foreach($weeks as $w)
-                                <th class="py-2 px-3 text-center">{{ $w['label'] }}</th>
+                                <th class="py-2 px-3 text-center">
+                                    {{ $w['label'] }}
+                                    @if($w['target'] !== null && $w['target'] !== $ccTargetMinggu)
+                                        <span class="opacity-75 font-normal">(T:{{ $w['target'] }})</span>
+                                    @endif
+                                </th>
                             @endforeach
                             <th class="py-2 px-3 text-center">Kurang</th>
                             <th class="py-2 px-3 text-center">Lebih</th>
@@ -299,9 +331,15 @@
                                 <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $row['karyawan']->nama_lengkap }}</td>
                                 @foreach($row['mingguan'] as $m)
                                     <td class="py-1.5 px-3 text-center font-mono-num">
-                                        <span class="px-2 py-0.5 rounded font-bold {{ $m['selisih'] < 0 ? 'bg-rose-50 text-rose-700' : ($m['selisih'] > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700') }}">
-                                            {{ $m['hadir'] }} hr
-                                        </span>
+                                        @if($m['selisih'] === null)
+                                            <span class="px-2 py-0.5 rounded font-semibold bg-slate-50 text-slate-400" title="{{ $m['is_future'] ? 'Minggu belum berjalan' : 'Minggu parsial diabaikan' }}">
+                                                {{ $m['hadir'] }} hr
+                                            </span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded font-bold {{ $m['selisih'] < 0 ? 'bg-rose-50 text-rose-700' : ($m['selisih'] > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700') }}">
+                                                {{ $m['hadir'] }}/{{ $m['target'] }} hr
+                                            </span>
+                                        @endif
                                     </td>
                                 @endforeach
                                 <td class="py-1.5 px-3 text-center font-mono-num font-bold {{ $row['total_kurang'] > 0 ? 'text-rose-600' : 'text-slate-400' }}">{{ $row['total_kurang'] }} hr</td>
@@ -320,20 +358,31 @@
     <div class="modal-dialog modal-md modal-dialog-centered">
         <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
             <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Catat Absensi Kantor / Content Creator</h5>
+                <h5 id="modalPresensiTitle" class="modal-title text-sm font-bold text-slate-900 mb-0">Catat Absensi Kantor / Content Creator</h5>
                 <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div class="modal-body p-5 bg-white">
-                <form action="{{ route('presensi.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                <form id="formPresensi" action="{{ route('presensi.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
                     @csrf
-                    <div class="field-group">
+                    <input type="hidden" name="_method" id="pr_method" value="POST">
+                    <div id="pr_karyawan_profile" class="hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div id="pr_prof_init" class="w-9 h-9 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color: {{ $themeColor1 }};">KR</div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-900 truncate" id="pr_prof_nama">-</div>
+                                <div class="text-[11px] text-slate-500 font-mono-num" id="pr_prof_nik">NIK: -</div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white border border-slate-200 text-slate-600 shrink-0" id="pr_prof_kat">Staff</span>
+                    </div>
+                    <div class="field-group" id="pr_karyawan_wrap">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Karyawan <span class="text-rose-500">*</span></label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
-                            <select name="karyawan_id" data-required="Pilih karyawan terlebih dahulu" class="select2 w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                            <select name="karyawan_id" id="pr_karyawan" data-required="Pilih karyawan terlebih dahulu" class="select2 w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
                             <option value="">-- Pilih Karyawan --</option>
                             @foreach($karyawanList as $k)
-                                <option value="{{ $k->id }}">{{ $k->nama_lengkap }} ({{ $k->kategori_kerja === 'content_creator' ? 'CC 09.00' : 'Kantor 08.00' }})</option>
+                                <option value="{{ $k->id }}">{{ $k->nama_lengkap }} ({{ in_array($k->kategori_kerja, ['content_creator', 'cc'], true) ? 'CC ' . ($ccJamMasuk ?? '09:00') : 'Manajemen ' . ($staffJamMasuk ?? '08:00') }})</option>
                             @endforeach
                         </select>
                         </div>
@@ -343,14 +392,14 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                                <input type="text" name="tanggal" value="{{ date('Y-m-d') }}" data-required="Tanggal wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                <input type="text" name="tanggal" id="pr_tanggal" value="{{ date('Y-m-d') }}" data-required="Tanggal wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
                             </div>
                         </div>
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Status <span class="text-rose-500">*</span></label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></div>
-                                <select name="status" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <select name="status" id="pr_status" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                                 <option value="hadir">Hadir</option>
                                 <option value="setengah_hari">Setengah Hari</option>
                                 <option value="izin">Izin</option>
@@ -366,14 +415,14 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Masuk</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_masuk" value="08:00" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_masuk" id="pr_masuk" value="08:00" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
                         </div>
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Pulang</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_pulang" value="17:00" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_pulang" id="pr_pulang" value="17:00" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
                         </div>
                     </div>
@@ -382,14 +431,14 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Istirahat Keluar</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="coffee" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_istirahat_keluar" value="12:00" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_istirahat_keluar" id="pr_ist_out" value="12:00" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
                         </div>
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Istirahat Masuk</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="coffee" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_istirahat_masuk" value="13:00" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_istirahat_masuk" id="pr_ist_in" value="13:00" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
                         </div>
                     </div>
@@ -397,7 +446,7 @@
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Keterangan</label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="file-text" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="keterangan" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                            <input type="text" name="keterangan" id="pr_ket" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
@@ -469,6 +518,55 @@
 
 @push('myscript')
 <script>
+    function setFpPrVal(id, val) {
+        const el = document.getElementById(id);
+        if (el && el._flatpickr) {
+            el._flatpickr.setDate(val || '', false);
+        } else if (el) {
+            el.value = val || '';
+        }
+    }
+
+    $('[data-bs-target="#modalPresensi"]').on('click', function () {
+        $('#modalPresensiTitle').text('Catat Absensi Kantor / Content Creator');
+        $('#formPresensi').attr('action', '{{ route('presensi.store') }}');
+        $('#pr_method').val('POST');
+        $('#pr_karyawan_profile').addClass('hidden');
+        $('#pr_karyawan_wrap').show();
+        $('#pr_karyawan').prop('disabled', false).val('').trigger('change');
+        setFpPrVal('pr_tanggal', '{{ date('Y-m-d') }}');
+        $('#pr_status').val('hadir').trigger('change');
+        setFpPrVal('pr_masuk', '{{ $staffJamMasuk ?? '08:00' }}');
+        setFpPrVal('pr_pulang', '{{ $staffJamPulang ?? '17:00' }}');
+        setFpPrVal('pr_ist_out', '{{ $staffIstKeluar ?? '12:00' }}');
+        setFpPrVal('pr_ist_in', '{{ $staffIstMasuk ?? '13:00' }}');
+        $('#pr_ket').val('');
+    });
+
+    $(document).on('click', '.btnEditPresensi', function () {
+        const d = $(this).data();
+        const nama = String(d.nama || '-');
+        const initials = nama.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'KR';
+        $('#modalPresensiTitle').text('Koreksi Data Presensi');
+        $('#formPresensi').attr('action', d.url);
+        $('#pr_method').val('PUT');
+        $('#pr_prof_init').text(initials);
+        $('#pr_prof_nama').text(nama);
+        $('#pr_prof_nik').text('NIK: ' + (d.nik || '-'));
+        $('#pr_prof_kat').text(d.kategori || 'Staff');
+        $('#pr_karyawan_profile').removeClass('hidden');
+        $('#pr_karyawan').val(d.karyawan).prop('disabled', true).trigger('change');
+        $('#pr_karyawan_wrap').hide();
+        setFpPrVal('pr_tanggal', d.tanggal || '');
+        $('#pr_status').val(d.status || 'hadir').trigger('change');
+        setFpPrVal('pr_masuk', d.masuk || '');
+        setFpPrVal('pr_pulang', d.pulang || '');
+        setFpPrVal('pr_ist_out', d.istOut || '');
+        setFpPrVal('pr_ist_in', d.istIn || '');
+        $('#pr_ket').val(d.ket || '');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPresensi')).show();
+    });
+
     $('.delete-confirm-form').on('submit', function (e) {
         e.preventDefault();
         const form = this;

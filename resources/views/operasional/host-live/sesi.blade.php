@@ -201,10 +201,34 @@
                                 data-status="{{ $statusLabel }}"
                                 data-upah="Rp {{ number_format($s->upah_terhitung, 0, ',', '.') }}"
                                 data-foto="{{ $s->foto_checkin ? asset('storage/' . $s->foto_checkin) : '' }}"
-                                data-qty="{{ $s->report?->qty_terjual ?? '-' }}"
-                                data-tap="{{ $s->report?->tap_layar ?? '-' }}">
+                                data-foto-out="{{ $s->foto_checkout ? asset('storage/' . $s->foto_checkout) : '' }}"
+                                data-has-report="{{ $s->report ? '1' : '0' }}"
+                                data-qty="{{ $s->report ? number_format($s->report->qty_terjual, 0, ',', '.') : '-' }}"
+                                data-qty-efektif="{{ $s->report ? number_format((float) $s->report->qty_efektif, 1, ',', '.') : '-' }}"
+                                data-tap="{{ $s->report ? number_format($s->report->tap_layar, 0, ',', '.') : '-' }}"
+                                data-cohost="{{ $s->report?->is_cohost ? '1' : '0' }}"
+                                data-report-status="{{ $s->report?->status ?? '' }}"
+                                data-report-catatan="{{ $s->report?->catatan ?? '' }}"
+                                data-screenshot="{{ $s->report?->screenshot ? asset('storage/' . $s->report->screenshot) : '' }}">
                             <i data-lucide="eye" class="w-3 h-3"></i><span>Detail</span>
                         </button>
+                        @can('operasional.koreksi_presensi')
+                            <button type="button"
+                                    class="w-7 h-7 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer transition btnEditSesi"
+                                    data-id="{{ $s->id }}"
+                                    data-karyawan="{{ $s->karyawan_id }}"
+                                    data-nama="{{ $s->karyawan->nama_lengkap ?? '-' }}"
+                                    data-nik="{{ $s->karyawan->nik ?? '-' }}"
+                                    data-tanggal="{{ $s->tanggal->format('Y-m-d') }}"
+                                    data-platform="{{ $s->platform }}"
+                                    data-shift="{{ $s->host_shift_id }}"
+                                    data-checkin="{{ $s->jam_checkin?->format('H:i') ?? '05:00' }}"
+                                    data-checkout="{{ $s->jam_checkout?->format('H:i') ?? now()->format('H:i') }}"
+                                    data-status="{{ $s->status_selesai }}"
+                                    title="Koreksi Sesi Live">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                        @endcan
                         <form action="{{ route('host-live.sesi.destroy', $s) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
                             @csrf @method('DELETE')
                             <button type="submit" class="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center cursor-pointer transition" title="Hapus">
@@ -312,10 +336,29 @@
                             </td>
                             <td class="py-1.5 px-3 text-right font-mono-num font-bold text-emerald-700">Rp {{ number_format($s->upah_terhitung, 0, ',', '.') }}</td>
                             <td class="py-1.5 px-3 text-center">
-                                <form action="{{ route('host-live.sesi.destroy', $s) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
+                                <div class="inline-flex items-center gap-1">
+                                    @can('operasional.koreksi_presensi')
+                                        <button type="button"
+                                                class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer btnEditSesi"
+                                                data-id="{{ $s->id }}"
+                                                data-karyawan="{{ $s->karyawan_id }}"
+                                                data-nama="{{ $s->karyawan->nama_lengkap ?? '-' }}"
+                                                data-nik="{{ $s->karyawan->nik ?? '-' }}"
+                                                data-tanggal="{{ $s->tanggal->format('Y-m-d') }}"
+                                                data-platform="{{ $s->platform }}"
+                                                data-shift="{{ $s->host_shift_id }}"
+                                                data-checkin="{{ $s->jam_checkin?->format('H:i') ?? '05:00' }}"
+                                                data-checkout="{{ $s->jam_checkout?->format('H:i') ?? now()->format('H:i') }}"
+                                                data-status="{{ $s->status_selesai }}"
+                                                title="Koreksi Sesi Live">
+                                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                                        </button>
+                                    @endcan
+                                    <form action="{{ route('host-live.sesi.destroy', $s) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
                                 </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -331,35 +374,116 @@
 
 <!-- MODAL DETAIL SESI -->
 <div class="modal fade" id="modalDetailSesi" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <div>
-                    <h5 class="text-sm font-bold text-slate-900 mb-0" id="ds_nama">-</h5>
-                    <p class="text-[11px] text-slate-400 mb-0" id="ds_sub">-</p>
+    <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 720px;">
+        <div class="modal-content border border-slate-200 shadow-2xl rounded-xl bg-white overflow-hidden">
+            {{-- Header --}}
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="ds_init" class="w-9 h-9 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color: {{ $themeColor1 }};">HL</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h5 class="text-sm font-bold text-slate-900 mb-0 truncate" id="ds_nama">-</h5>
+                            <span class="text-[11px] font-mono-num text-slate-400" id="ds_nik">-</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mb-0 truncate" id="ds_sub">-</p>
+                    </div>
                 </div>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div class="p-5 space-y-3 text-xs bg-white">
-                <div id="ds_foto_wrap" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-50 max-h-60 flex items-center justify-center">
-                    <img id="ds_foto" src="" class="max-h-60 object-contain">
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="p-2.5 rounded-lg border border-slate-200/80">
-                        <div class="text-[10.5px] text-slate-400">Check-in / Check-out</div>
-                        <div class="font-bold text-slate-900 font-mono-num mt-0.5" id="ds_jam">-</div>
+
+            {{-- Body --}}
+            <div class="p-5 bg-white text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                    {{-- Kiri: Tabel Key-Value Sesi & Laporan --}}
+                    <div class="md:col-span-7 space-y-4">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Ringkasan Sesi</div>
+                            <div class="divide-y divide-slate-100 border-t border-b border-slate-100">
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Jam Live</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_jam">-</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Durasi Live</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_durasi">-</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Keterlambatan</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_telat">-</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Status Sesi</span>
+                                    <span class="font-semibold text-slate-900" id="ds_status">-</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Upah Terhitung</span>
+                                    <span class="font-bold text-emerald-700 font-mono-num" id="ds_upah">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="ds_report_section" class="hidden">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Laporan Penjualan</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span id="ds_rep_cohost" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">Solo</span>
+                                    <span id="ds_rep_status" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700">Pending</span>
+                                </div>
+                            </div>
+                            <div class="divide-y divide-slate-100 border-t border-b border-slate-100">
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Qty Terjual</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_rep_qty">0</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Qty Efektif</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_rep_efektif">0</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-3">
+                                    <span class="text-slate-500">Tap Layar</span>
+                                    <span class="font-semibold text-slate-900 font-mono-num" id="ds_rep_tap">0</span>
+                                </div>
+                                <div id="ds_rep_catatan_wrap" class="hidden py-2 flex items-start justify-between gap-4">
+                                    <span class="text-slate-500 shrink-0">Catatan</span>
+                                    <span class="text-slate-700 text-right" id="ds_rep_catatan">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="ds_report_empty" class="hidden py-3 border-t border-b border-slate-100 text-[11px] text-slate-400">
+                            Belum ada laporan penjualan untuk sesi ini.
+                        </div>
                     </div>
-                    <div class="p-2.5 rounded-lg border border-slate-200/80">
-                        <div class="text-[10.5px] text-slate-400">Durasi &amp; Telat</div>
-                        <div class="font-bold text-slate-900 font-mono-num mt-0.5" id="ds_durasi">-</div>
-                    </div>
-                    <div class="p-2.5 rounded-lg border border-slate-200/80">
-                        <div class="text-[10.5px] text-slate-400">Status &amp; Upah</div>
-                        <div class="font-bold text-emerald-700 font-mono-num mt-0.5" id="ds_upah">-</div>
-                    </div>
-                    <div class="p-2.5 rounded-lg border border-slate-200/80">
-                        <div class="text-[10.5px] text-slate-400">Qty Terjual / Tap Layar</div>
-                        <div class="font-bold text-slate-900 font-mono-num mt-0.5" id="ds_report">-</div>
+
+                    {{-- Kanan: Selfie & Screenshot --}}
+                    <div class="md:col-span-5 md:border-l md:border-slate-200/80 md:pl-5 space-y-4">
+                        <div id="ds_foto_grid" class="hidden">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Selfie Kehadiran</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <a id="ds_foto_in_wrap" href="#" target="_blank" class="hidden group block rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                                    <img id="ds_foto" src="" class="w-full h-24 object-cover">
+                                    <div class="px-2 py-1 bg-white border-t border-slate-100 text-[10px] font-semibold text-slate-600 text-center">Masuk</div>
+                                </a>
+                                <a id="ds_foto_out_wrap" href="#" target="_blank" class="hidden group block rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                                    <img id="ds_foto_out" src="" class="w-full h-24 object-cover">
+                                    <div class="px-2 py-1 bg-white border-t border-slate-100 text-[10px] font-semibold text-slate-600 text-center">Pulang</div>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div id="ds_rep_ss_wrap" class="hidden">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bukti Screenshot</span>
+                                <a id="ds_rep_ss_link" href="#" target="_blank" class="text-[10.5px] font-semibold hover:underline" style="color: {{ $themeColor1 }};">Buka penuh</a>
+                            </div>
+                            <a id="ds_rep_ss_img_link" href="#" target="_blank" class="block rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+                                <img id="ds_rep_ss" src="" class="w-full h-44 object-contain">
+                            </a>
+                        </div>
+
+                        <div id="ds_media_empty" class="hidden py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-lg">
+                            Tidak ada lampiran foto.
+                        </div>
                     </div>
                 </div>
             </div>
@@ -372,37 +496,48 @@
     <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 660px;">
         <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
             <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Catat Sesi Live Host</h5>
+                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0" id="modalSesiTitle">Catat Sesi Live Host</h5>
                 <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div class="modal-body p-5 bg-white">
-                <form action="{{ route('host-live.sesi.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                <form id="formSesi" action="{{ route('host-live.sesi.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
                     @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Host Live <span class="text-rose-500">*</span></label>
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
-                                <select name="karyawan_id" data-required="Pilih Host Live terlebih dahulu" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
-                                    <option value="">-- Pilih Host Live --</option>
-                                    @foreach($hosts as $h)
-                                        <option value="{{ $h->id }}">{{ $h->nama_lengkap }}</option>
-                                    @endforeach
-                                </select>
+                    <input type="hidden" name="_method" id="ses_method" value="POST">
+                    <div id="ses_host_profile" class="hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div id="ses_prof_init" class="w-9 h-9 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color: {{ $themeColor1 }};">HL</div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-900 truncate" id="ses_prof_nama">-</div>
+                                <div class="text-[11px] text-slate-500 font-mono-num" id="ses_prof_nik">NIK: -</div>
                             </div>
                         </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white border border-slate-200 text-slate-600 shrink-0">Host Live</span>
+                    </div>
+                    <div class="field-group" id="ses_karyawan_wrap">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Host Live <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
+                            <select name="karyawan_id" id="ses_karyawan" data-required="Pilih Host Live terlebih dahulu" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                <option value="">-- Pilih Host Live --</option>
+                                @foreach($hosts as $h)
+                                    <option value="{{ $h->id }}">{{ $h->nama_lengkap }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                                <input type="text" name="tanggal" value="{{ date('Y-m-d') }}" required class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <input type="text" name="tanggal" id="ses_tanggal" value="{{ date('Y-m-d') }}" required class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                             </div>
                         </div>
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Platform</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tv" class="w-3.5 h-3.5"></i></div>
-                                <select name="platform" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <select name="platform" id="ses_platform" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                                     @foreach($platforms as $pf)
                                         <option value="{{ $pf->kode }}">{{ $pf->nama }}</option>
                                     @endforeach
@@ -413,10 +548,21 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Shift</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="radio" class="w-3.5 h-3.5"></i></div>
-                                <select name="host_shift_id" required class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <select name="host_shift_id" id="ses_shift" required class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                                     @foreach($shifts as $s)
                                         <option value="{{ $s->id }}">Shift {{ $s->shift_ke }} ({{ substr($s->jam_mulai, 0, 5) }}–{{ substr($s->jam_selesai, 0, 5) }})</option>
                                     @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Status Selesai</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></div>
+                                <select name="status_selesai" id="ses_status" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                    <option value="penuh">Penuh (100% Upah Shift)</option>
+                                    <option value="pulang_cepat_sakit">Pulang Cepat Karena Sakit (Prorata)</option>
+                                    <option value="pulang_cepat_lain">Pulang Cepat Alasan Lain (Prorata)</option>
                                 </select>
                             </div>
                         </div>
@@ -426,26 +572,15 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Check-in</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_checkin" value="05:00" required class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_checkin" id="ses_checkin" value="05:00" maxlength="5" inputmode="numeric" placeholder="00:00" required class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
                         </div>
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Check-out</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
-                                <input type="time" name="jam_checkout" value="08:00" required class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                                <input type="text" name="jam_checkout" id="ses_checkout" value="08:00" maxlength="5" inputmode="numeric" placeholder="00:00" required class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
                             </div>
-                        </div>
-                    </div>
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Status Selesai</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></div>
-                            <select name="status_selesai" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="penuh">Penuh (100% Upah Shift)</option>
-                                <option value="pulang_cepat_sakit">Pulang Cepat Karena Sakit (Prorata Durasi)</option>
-                                <option value="pulang_cepat_lain">Pulang Cepat Alasan Lain (Prorata)</option>
-                            </select>
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
@@ -461,20 +596,105 @@
 
 @push('myscript')
 <script>
+    function setFpVal(id, val) {
+        const el = document.getElementById(id);
+        if (el && el._flatpickr) {
+            el._flatpickr.setDate(val || '', false);
+        } else if (el) {
+            el.value = val || '';
+        }
+    }
+
+    $(document).on('click', '[data-bs-target="#modalSesi"]', function () {
+        $('#modalSesiTitle').text('Catat Sesi Live Host');
+        $('#formSesi').attr('action', '{{ route('host-live.sesi.store') }}');
+        $('#ses_method').val('POST');
+        $('#formSesi')[0].reset();
+        $('#ses_host_profile').addClass('hidden');
+        $('#ses_karyawan_wrap').show();
+        $('#ses_karyawan').prop('disabled', false);
+        setFpVal('ses_tanggal', '{{ date('Y-m-d') }}');
+        setFpVal('ses_checkin', '05:00');
+        setFpVal('ses_checkout', '08:00');
+        $('#ses_karyawan, #ses_platform, #ses_shift, #ses_status').trigger('change');
+        window.TweelyForm?.clearAll('#formSesi');
+    });
+
+    $(document).on('click', '.btnEditSesi', function () {
+        const d = $(this).data();
+        const nama = String(d.nama || '-');
+        const initials = nama.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'HL';
+        $('#modalSesiTitle').text('Koreksi Sesi Live Host');
+        $('#formSesi').attr('action', '/operasional/host-live/sesi/' + d.id);
+        $('#ses_method').val('PUT');
+        $('#ses_prof_init').text(initials);
+        $('#ses_prof_nama').text(nama);
+        $('#ses_prof_nik').text('NIK: ' + (d.nik || '-'));
+        $('#ses_host_profile').removeClass('hidden');
+        $('#ses_karyawan').val(d.karyawan).prop('disabled', true).trigger('change');
+        $('#ses_karyawan_wrap').hide();
+        setFpVal('ses_tanggal', d.tanggal || '');
+        $('#ses_platform').val(d.platform).trigger('change');
+        $('#ses_shift').val(d.shift).trigger('change');
+        setFpVal('ses_checkin', d.checkin || '');
+        setFpVal('ses_checkout', d.checkout || '');
+        $('#ses_status').val(d.status).trigger('change');
+        window.TweelyForm?.clearAll('#formSesi');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSesi'), { backdrop: 'static', keyboard: false }).show();
+    });
+
     $(document).on('click', '.btnDetailSesi', function () {
         const d = $(this).data();
-        $('#ds_nama').text(d.nama + ' (' + d.nik + ')');
+        const nama = String(d.nama || '-');
+        const initials = nama.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'HL';
+        $('#ds_init').text(initials);
+        $('#ds_nama').text(nama);
+        $('#ds_nik').text(d.nik || '');
         $('#ds_sub').text(d.tanggal + ' · ' + d.platform + ' · ' + d.shift);
-        $('#ds_jam').text(d.checkin + ' – ' + d.checkout);
-        $('#ds_durasi').text(d.durasi + ' · Telat ' + d.telat);
-        $('#ds_upah').text(d.status + ' · ' + d.upah);
-        $('#ds_report').text((d.qty !== '-' ? d.qty + ' qty' : '-') + ' / ' + (d.tap !== '-' ? d.tap + ' tap' : '-'));
-        if (d.foto) {
-            $('#ds_foto').attr('src', d.foto);
-            $('#ds_foto_wrap').removeClass('hidden');
-        } else {
-            $('#ds_foto_wrap').addClass('hidden');
+        $('#ds_jam').text(d.checkin + ' – ' + d.checkout + ' WIB');
+        $('#ds_durasi').text(d.durasi);
+        $('#ds_telat').text(parseInt(d.telat, 10) > 0 ? 'Telat ' + d.telat : 'Tepat Waktu');
+        $('#ds_status').text(d.status);
+        $('#ds_upah').text(d.upah);
+
+        const hasIn = Boolean(d.foto);
+        const hasOut = Boolean(d.fotoOut);
+        $('#ds_foto').attr('src', d.foto || '');
+        $('#ds_foto_in_wrap').attr('href', d.foto || '#').toggleClass('hidden', !hasIn);
+        $('#ds_foto_out').attr('src', d.fotoOut || '');
+        $('#ds_foto_out_wrap').attr('href', d.fotoOut || '#').toggleClass('hidden', !hasOut);
+        $('#ds_foto_grid').toggleClass('hidden', !hasIn && !hasOut);
+
+        const hasReport = String(d.hasReport) === '1';
+        const ss = hasReport ? String(d.screenshot || '') : '';
+        $('#ds_report_section').toggleClass('hidden', !hasReport);
+        $('#ds_report_empty').toggleClass('hidden', hasReport);
+        $('#ds_rep_ss_wrap').toggleClass('hidden', !ss);
+        $('#ds_media_empty').toggleClass('hidden', hasIn || hasOut || Boolean(ss));
+
+        if (hasReport) {
+            $('#ds_rep_qty').text(d.qty);
+            $('#ds_rep_efektif').text(d.qtyEfektif);
+            $('#ds_rep_tap').text(d.tap);
+            $('#ds_rep_cohost').text(String(d.cohost) === '1' ? 'Co-Host (÷2)' : 'Solo');
+
+            const st = String(d.reportStatus || 'pending');
+            const stMap = {
+                disetujui: ['Disetujui', 'bg-emerald-50 text-emerald-700'],
+                ditolak: ['Ditolak', 'bg-rose-50 text-rose-700'],
+                pending: ['Pending', 'bg-amber-50 text-amber-700']
+            };
+            const [stLabel, stCls] = stMap[st] || stMap.pending;
+            $('#ds_rep_status').text(stLabel).attr('class', 'px-1.5 py-0.5 rounded text-[10px] font-bold ' + stCls);
+
+            const cat = String(d.reportCatatan || '').trim();
+            $('#ds_rep_catatan').text(cat);
+            $('#ds_rep_catatan_wrap').toggleClass('hidden', !cat);
+
+            $('#ds_rep_ss').attr('src', ss || '');
+            $('#ds_rep_ss_link, #ds_rep_ss_img_link').attr('href', ss || '#');
         }
+
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetailSesi'), { backdrop: 'static', keyboard: false }).show();
     });
 

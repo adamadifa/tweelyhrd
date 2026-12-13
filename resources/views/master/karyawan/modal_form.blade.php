@@ -264,6 +264,25 @@
                 </div>
             </div>
 
+            <div class="field-group {{ ($item?->isHostLive() ?? false) ? '' : 'hidden' }}" id="kar_warna_wrap">
+                <label class="{{ $labelClass }}">Warna Badge Roster (Host Live)</label>
+                <div class="h-[36px] px-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <input type="color" name="warna_badge" id="kar_warna_badge"
+                               value="{{ old('warna_badge', $item?->warna_badge ?: '#EC4899') }}"
+                               class="w-6 h-6 rounded border-0 p-0 bg-transparent cursor-pointer">
+                        <span id="kar_warna_hex" class="text-xs font-mono-num font-bold text-slate-700">{{ old('warna_badge', $item?->warna_badge ?: '#EC4899') }}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        @foreach(['#EC4899', '#0EA5E9', '#8B5CF6', '#10B981', '#F59E0B', '#6366F1'] as $swatch)
+                            <button type="button" data-swatch="{{ $swatch }}"
+                                    class="w-4 h-4 rounded-full border border-black/10 cursor-pointer kar-warna-swatch"
+                                    style="background-color: {{ $swatch }};" title="{{ $swatch }}"></button>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
             <div class="field-group">
                 <label class="{{ $labelClass }}">Status Karyawan <span class="text-rose-500">*</span></label>
                 <div class="relative">
@@ -332,5 +351,20 @@
                 }
             });
         @endif
+        function toggleKarWarna() {
+            const kat = String($('#kar_kategori_kerja').val() || '').toLowerCase();
+            const isHost = ['hl', 'host_live'].includes(kat);
+            $('#kar_warna_wrap').toggleClass('hidden', !isHost);
+            $('#kar_warna_badge').prop('disabled', !isHost);
+        }
+        toggleKarWarna();
+        $('#kar_kategori_kerja').on('change', toggleKarWarna);
+        $('#kar_warna_badge').on('input change', function () {
+            $('#kar_warna_hex').text(String($(this).val() || '').toUpperCase());
+        });
+        $('.kar-warna-swatch').on('click', function () {
+            const c = $(this).data('swatch');
+            $('#kar_warna_badge').val(c).trigger('change');
+        });
     }
 </script>

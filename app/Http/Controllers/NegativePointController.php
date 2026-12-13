@@ -14,6 +14,7 @@ use App\Models\PengaturanPerusahaan;
 use App\Models\Presensi;
 use App\Models\WarehouseDenda;
 use App\Models\WarehouseDendaItem;
+use App\Support\HostScheduleAutoDetector;
 use App\Support\Policy;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
 
 class NegativePointController extends Controller
 {
+    private const AUTO_SOURCES = ['otomatis_telat', 'otomatis_izin', 'jadwal_kosong', 'otomatis_pulang_cepat'];
+
     private function nilaiPerPoin(): int
     {
         return (int) (PengaturanPerusahaan::first()?->nilai_per_poin ?? 5000);
@@ -112,6 +115,7 @@ class NegativePointController extends Controller
         $bulan = $data['bulan'];
         $start = Carbon::createFromFormat('Y-m', $bulan)->startOfMonth();
         $end = $start->copy()->endOfMonth();
+        HostScheduleAutoDetector::syncExpired();
         $nilaiPerPoin = $this->nilaiPerPoin();
 
         $pelanggaranMap = MasterPelanggaran::where('is_aktif', true)->get()->keyBy('kode');
@@ -125,7 +129,7 @@ class NegativePointController extends Controller
         DB::transaction(function () use ($bulan, $start, $end, $nilaiPerPoin, $pelanggaranMap, $aturanTelat, &$countTelat, &$countPulangCepat, &$countIzin, &$countKosong) {
             // Reset hasil generate otomatis sebelumnya untuk periode bulan ini
             NegativePoint::where('periode_bulan', $bulan)
-                ->whereIn('sumber', ['otomatis_telat', 'otomatis_izin', 'jadwal_kosong', 'otomatis_pulang_cepat'])
+                ->whereIn('sumber', self::AUTO_SOURCES)
                 ->delete();
 
             // 1. Engine Akumulasi Keterlambatan Bulanan (Staff Kantor dari Presensi; Host Live dari HostLiveSession; CC ikut Policy)
@@ -274,33 +278,66 @@ class NegativePointController extends Controller
                 $countIzin++;
             }
 
-            // 3. Engine Jadwal Host Kosong (dari master_pelanggaran JADWAL-KOSONG / HOST-NO-BACKUP)
+            // 3. Engine Jadwal Host Kosong & Backup Non-Host (SOP: semua host aktif kena, atau host lain jika dibackup kantor/freelancer)
             $ruleKosong = $pelanggaranMap->get('JADWAL-KOSONG') ?? $pelanggaranMap->get('HOST-NO-BACKUP');
             if ($ruleKosong) {
                 $kosongList = HostSchedule::with('shift')
                     ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
-                    ->where('status', 'kosong')
+                    ->where(function ($qr) {
+                        $qr->where('status', 'kosong')
+                           ->orWhereIn('backup_tipe', ['staff_kantor', 'freelancer']);
+                    })
                     ->get();
 
-                foreach ($kosongList as $hs) {
-                    NegativePoint::create([
-                        'karyawan_id' => $hs->karyawan_id,
-                        'master_pelanggaran_id' => $ruleKosong->id,
-                        'tanggal' => $hs->tanggal->toDateString(),
-                        'periode_bulan' => $bulan,
-                        'poin' => $ruleKosong->poin_default,
-                        'nilai_rupiah' => $ruleKosong->poin_default * $nilaiPerPoin,
-                        'sumber' => 'jadwal_kosong',
-                        'referensi_id' => $hs->id,
-                        'keterangan' => 'Jadwal host kosong Shift ' . ($hs->shift?->shift_ke ?? '-') . ' (' . strtoupper($hs->platform) . ')',
-                        'created_by' => Auth::id(),
-                    ]);
-                    $countKosong++;
+                if ($kosongList->isNotEmpty()) {
+                    $allActiveHosts = Karyawan::whereIn('kategori_kerja', Karyawan::hostLiveCodes())
+                        ->where('is_aktif', true)
+                        ->get();
+
+                    foreach ($kosongList as $hs) {
+                        $isKosong = $hs->status === 'kosong';
+                        $targets = $isKosong
+                            ? $allActiveHosts
+                            : $allActiveHosts->where('id', '!=', $hs->karyawan_id);
+
+                        $ket = $isKosong
+                            ? 'Jadwal host kosong Shift ' . ($hs->shift?->shift_ke ?? '-') . ' (' . strtoupper($hs->platform) . ')'
+                            : 'Jadwal Shift ' . ($hs->shift?->shift_ke ?? '-') . ' (' . strtoupper($hs->platform) . ') dibackup ' . str_replace('_', ' ', $hs->backup_tipe);
+
+                        foreach ($targets as $targetHost) {
+                            NegativePoint::create([
+                                'karyawan_id' => $targetHost->id,
+                                'master_pelanggaran_id' => $ruleKosong->id,
+                                'tanggal' => $hs->tanggal->toDateString(),
+                                'periode_bulan' => $bulan,
+                                'poin' => $ruleKosong->poin_default,
+                                'nilai_rupiah' => $ruleKosong->poin_default * $nilaiPerPoin,
+                                'sumber' => 'jadwal_kosong',
+                                'referensi_id' => $hs->id,
+                                'keterangan' => $ket,
+                                'created_by' => Auth::id(),
+                            ]);
+                            $countKosong++;
+                        }
+                    }
                 }
             }
         });
 
         return back()->with('success', "Generate poin {$bulan} selesai: {$countTelat} telat, {$countPulangCepat} pulang cepat, {$countIzin} izin larangan/bentrok, {$countKosong} jadwal kosong.");
+    }
+
+    public function resetGenerate(Request $request)
+    {
+        $data = $request->validate([
+            'bulan' => ['required', 'date_format:Y-m'],
+        ]);
+
+        $deleted = NegativePoint::where('periode_bulan', $data['bulan'])
+            ->whereIn('sumber', self::AUTO_SOURCES)
+            ->delete();
+
+        return back()->with('success', "Berhasil mereset {$deleted} catatan poin hasil generate pada periode {$data['bulan']} (input manual tetap tersimpan).");
     }
 
     private function hitungPoinTelat(int $totalMenit, string $kategoriKerja, $aturanList): int

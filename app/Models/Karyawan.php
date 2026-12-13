@@ -71,4 +71,13 @@ class Karyawan extends Model
     {
         return in_array(strtolower((string) $this->kategori_kerja), self::staffRegulerCodes(), true);
     }
+
+    public function badgeColor(): string
+    {
+        if (is_string($this->warna_badge) && preg_match('/^#[0-9A-Fa-f]{6}$/', $this->warna_badge)) {
+            return strtoupper($this->warna_badge);
+        }
+        $palette = ['#EC4899', '#0EA5E9', '#8B5CF6', '#10B981', '#F59E0B', '#6366F1'];
+        return $palette[((int) $this->id) % count($palette)];
+    }
 }

@@ -18,4 +18,9 @@ class Presensi extends Model
     {
         return $this->belongsTo(Karyawan::class, 'karyawan_id');
     }
+
+    public function jamKerja(): BelongsTo
+    {
+        return $this->belongsTo(JamKerja::class, 'jam_kerja_id');
+    }
 }

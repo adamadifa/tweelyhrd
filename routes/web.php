@@ -10,10 +10,13 @@ use App\Http\Controllers\HostLiveReportController;
 use App\Http\Controllers\HostShiftController;
 use App\Http\Controllers\IzinPengajuanController;
 use App\Http\Controllers\JabatanController;
+use App\Http\Controllers\JadwalKerjaController;
+use App\Http\Controllers\JamKerjaController;
 use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\KaryawanController;
 use App\Http\Controllers\KategoriSopController;
 use App\Http\Controllers\KpiController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MasterPlatformController;
 use App\Http\Controllers\MobilePortalController;
 use App\Http\Controllers\NegativePointController;
@@ -180,11 +183,39 @@ Route::middleware('auth')->group(function () {
         Route::delete('/operasional/presensi/{presensi}', [PresensiController::class, 'destroy'])->name('presensi.destroy');
     });
 
+    // Master Jam Kerja (Shift)
+    Route::middleware('permission:master.jam_kerja')->group(function () {
+        Route::get('/master/jam-kerja', [JamKerjaController::class, 'index'])->name('jam-kerja.index');
+        Route::post('/master/jam-kerja', [JamKerjaController::class, 'store'])->name('jam-kerja.store');
+        Route::put('/master/jam-kerja/{jamKerja}', [JamKerjaController::class, 'update'])->name('jam-kerja.update');
+        Route::post('/master/jam-kerja/{jamKerja}/toggle', [JamKerjaController::class, 'toggle'])->name('jam-kerja.toggle');
+        Route::delete('/master/jam-kerja/{jamKerja}', [JamKerjaController::class, 'destroy'])->name('jam-kerja.destroy');
+    });
+
+    // Operasional: Jadwal Kerja Karyawan (Mingguan & Override Tanggal)
+    Route::middleware('permission:operasional.jadwal_kerja')->group(function () {
+        Route::get('/operasional/jadwal-kerja', [JadwalKerjaController::class, 'index'])->name('jadwal-kerja.index');
+        Route::post('/operasional/jadwal-kerja/mingguan', [JadwalKerjaController::class, 'saveMingguan'])->name('jadwal-kerja.mingguan.save');
+        Route::post('/operasional/jadwal-kerja/tanggal', [JadwalKerjaController::class, 'storeTanggal'])->name('jadwal-kerja.tanggal.store');
+        Route::delete('/operasional/jadwal-kerja/tanggal/bulk-destroy', [JadwalKerjaController::class, 'bulkDestroyTanggal'])->name('jadwal-kerja.tanggal.bulk-destroy');
+        Route::delete('/operasional/jadwal-kerja/tanggal/{jadwal}', [JadwalKerjaController::class, 'destroyTanggal'])->name('jadwal-kerja.tanggal.destroy');
+    });
+
+    // Koreksi Presensi (Staff, CC & Host Live) — khusus role dengan izin koreksi
+    Route::middleware('permission:operasional.koreksi_presensi')->group(function () {
+        Route::put('/operasional/presensi/{presensi}', [PresensiController::class, 'update'])->name('presensi.update');
+        Route::put('/operasional/host-live/sesi/{sesi}', [HostLiveController::class, 'updateSesi'])->name('host-live.sesi.update');
+    });
+
     // Operasional: Host Live (Jadwal 6 Shift, Sesi & Laporan)
     Route::middleware('permission:operasional.host_live')->group(function () {
         Route::get('/operasional/host-live/jadwal', [HostLiveController::class, 'jadwal'])->name('host-live.jadwal');
+        Route::get('/operasional/host-live/jadwal/cetak', [HostLiveController::class, 'cetakJadwal'])->name('host-live.jadwal.cetak');
         Route::post('/operasional/host-live/jadwal', [HostLiveController::class, 'storeJadwal'])->name('host-live.jadwal.store');
+        Route::post('/operasional/host-live/jadwal/roster-assign', [HostLiveController::class, 'assignRosterSlot'])->name('host-live.jadwal.roster-assign');
+        Route::post('/operasional/host-live/jadwal/copy-week', [HostLiveController::class, 'copyWeekRoster'])->name('host-live.jadwal.copy-week');
         Route::put('/operasional/host-live/jadwal/{schedule}/backup', [HostLiveController::class, 'backupJadwal'])->name('host-live.jadwal.backup');
+        Route::delete('/operasional/host-live/jadwal/{schedule}/backup', [HostLiveController::class, 'batalBackupJadwal'])->name('host-live.jadwal.backup.cancel');
         Route::delete('/operasional/host-live/jadwal/{schedule}', [HostLiveController::class, 'destroyJadwal'])->name('host-live.jadwal.destroy');
         Route::get('/operasional/host-live/sesi', [HostLiveController::class, 'sesi'])->name('host-live.sesi');
         Route::post('/operasional/host-live/sesi', [HostLiveController::class, 'storeSesi'])->name('host-live.sesi.store');
@@ -224,6 +255,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/operasional/poin', [NegativePointController::class, 'index'])->name('poin.index');
         Route::post('/operasional/poin', [NegativePointController::class, 'store'])->name('poin.store');
         Route::post('/operasional/poin/generate', [NegativePointController::class, 'generateBulanan'])->name('poin.generate');
+        Route::delete('/operasional/poin/reset-generate', [NegativePointController::class, 'resetGenerate'])->name('poin.reset-generate');
         Route::post('/operasional/poin/warehouse', [NegativePointController::class, 'storeWarehouseDenda'])->name('poin.warehouse.store');
         Route::delete('/operasional/poin/{poin}', [NegativePointController::class, 'destroy'])->name('poin.destroy');
         Route::delete('/operasional/poin/warehouse/{denda}', [NegativePointController::class, 'destroyWarehouse'])->name('poin.warehouse.destroy');
@@ -233,6 +265,16 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:payroll.view')->group(function () {
         Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index');
         Route::get('/payroll/slip/{slip}/pdf', [PayrollController::class, 'cetakPdf'])->name('payroll.pdf');
+    });
+
+    // Laporan
+    Route::middleware('permission:laporan.presensi_reguler')->group(function () {
+        Route::get('/laporan/presensi', [LaporanController::class, 'presensiReguler'])->name('laporan.presensi');
+        Route::get('/laporan/presensi/cetak', [LaporanController::class, 'cetakPresensiReguler'])->name('laporan.presensi.cetak');
+    });
+    Route::middleware('permission:laporan.presensi_host')->group(function () {
+        Route::get('/laporan/presensi-host', [LaporanController::class, 'presensiHost'])->name('laporan.presensi-host');
+        Route::get('/laporan/presensi-host/cetak', [LaporanController::class, 'cetakPresensiHost'])->name('laporan.presensi-host.cetak');
     });
     Route::middleware('permission:payroll.manage')->group(function () {
         Route::post('/payroll/gaji-master', [PayrollController::class, 'storeGajiKaryawan'])->name('payroll.gaji.store');

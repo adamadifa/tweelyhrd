@@ -22,6 +22,7 @@ use App\Models\Presensi;
 use App\Models\SlipGaji;
 use App\Models\SlipGajiItem;
 use App\Models\WarehouseDendaItem;
+use App\Support\CcWeeklyCalculator;
 use App\Support\Money;
 use App\Support\Policy;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -221,15 +222,12 @@ class PayrollController extends Controller
             $hariKerjaRiil = max(1, $hariKerjaRiil);
             $basisPotonganMode = Policy::get('payroll_basis_potongan', 'total_penghasilan');
             $batasSakitBebas = Policy::int('izin_sakit_surat_bebas_potong', 2);
-            $ccTargetMinggu = Policy::int('cc_target_hari_minggu', 4);
-
-            // Minggu Senin-Minggu dalam bulan untuk rekap CC
-            $ccWeeks = [];
-            $wCursor = $start->copy()->startOfWeek(Carbon::MONDAY);
-            while ($wCursor->lte($end)) {
-                $ccWeeks[] = ['start' => $wCursor->copy(), 'end' => $wCursor->copy()->endOfWeek(Carbon::SUNDAY)];
-                $wCursor->addWeek();
-            }
+            $ccEval = CcWeeklyCalculator::evaluateMonth(
+                $start->copy()->startOfDay(),
+                $end->copy()->endOfDay(),
+                $karyawanList->filter->isContentCreator()->pluck('id')
+            );
+            $ccTargetMinggu = $ccEval['target_minggu'];
 
             foreach ($karyawanList as $kar) {
                 $existingSlip = SlipGaji::where('payroll_period_id', $period->id)
@@ -385,22 +383,11 @@ class PayrollController extends Controller
 
                     // Rekap Mingguan Content Creator (kurang hari potong, lebih hari tambah fee)
                     if ($kar->isContentCreator() && $tarifHarian > 0) {
-                        $ccPresensi = Presensi::where('karyawan_id', $kar->id)
-                            ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
-                            ->whereIn('status', ['hadir', 'setengah_hari'])
-                            ->get();
-
-                        if ($ccPresensi->isNotEmpty()) {
-                            $ccKurang = 0;
-                            $ccLebih = 0;
-                            foreach ($ccWeeks as $wk) {
-                                $hadirWk = $ccPresensi->filter(fn ($p) => $p->tanggal->between($wk['start'], $wk['end']))->count();
-                                if ($hadirWk < $ccTargetMinggu) {
-                                    $ccKurang += ($ccTargetMinggu - $hadirWk);
-                                } elseif ($hadirWk > $ccTargetMinggu) {
-                                    $ccLebih += ($hadirWk - $ccTargetMinggu);
-                                }
-                            }
+                        $ccRes = $ccEval['by_karyawan'][$kar->id] ?? ['mingguan' => [], 'total_kurang' => 0, 'total_lebih' => 0];
+                        $hasAnyPresensi = collect($ccRes['mingguan'])->sum('hadir') > 0;
+                        if ($hasAnyPresensi) {
+                            $ccKurang = (int) $ccRes['total_kurang'];
+                            $ccLebih = (int) $ccRes['total_lebih'];
                             if ($ccKurang > 0) {
                                 $subCcKurang = $ccKurang * $tarifHarian;
                                 $potonganTotal += $subCcKurang;

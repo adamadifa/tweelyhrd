@@ -717,24 +717,28 @@
             background-color: #e2e8f0 !important;
             color: #0f172a !important;
         }
-        /* Compact V2 Delete / Confirm Modal */
+        /* Compact V2 SweetAlert2 (Global Consistency) */
+        .swal2-popup,
         .v2-delete-modal {
             width: 100% !important;
-            max-width: 380px !important;
+            max-width: 390px !important;
             padding: 1.25rem !important;
-            border-radius: 0.75rem !important;
+            border-radius: 0.85rem !important;
             border: 1px solid rgba(226, 232, 240, 0.9) !important;
             box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08) !important;
         }
+        .swal2-popup .swal2-icon,
         .v2-delete-modal .swal2-icon {
             width: 3rem !important;
             height: 3rem !important;
             margin: 0.25rem auto 0.75rem !important;
             border-width: 2.5px !important;
         }
+        .swal2-popup .swal2-icon .swal2-icon-content,
         .v2-delete-modal .swal2-icon .swal2-icon-content {
             font-size: 1.65rem !important;
         }
+        .swal2-popup .swal2-title,
         .v2-delete-modal .swal2-title {
             font-size: 0.95rem !important;
             font-weight: 800 !important;
@@ -743,6 +747,7 @@
             margin-bottom: 0.3rem !important;
             line-height: 1.35 !important;
         }
+        .swal2-popup .swal2-html-container,
         .v2-delete-modal .swal2-html-container {
             font-size: 0.75rem !important;
             font-weight: 500 !important;
@@ -751,6 +756,7 @@
             padding: 0 !important;
             line-height: 1.5 !important;
         }
+        .swal2-popup .swal2-actions,
         .v2-delete-modal .swal2-actions {
             margin-top: 1.125rem !important;
             padding: 0.85rem 0 0 !important;
@@ -758,16 +764,20 @@
             gap: 0.5rem !important;
             justify-content: flex-end !important;
         }
+        html.dark .swal2-popup,
         html.dark .v2-delete-modal {
             background-color: #0f172a !important;
             border-color: #1e293b !important;
         }
+        html.dark .swal2-popup .swal2-title,
         html.dark .v2-delete-modal .swal2-title {
             color: #f8fafc !important;
         }
+        html.dark .swal2-popup .swal2-html-container,
         html.dark .v2-delete-modal .swal2-html-container {
             color: #94a3b8 !important;
         }
+        html.dark .swal2-popup .swal2-actions,
         html.dark .v2-delete-modal .swal2-actions {
             border-top-color: #1e293b !important;
         }
@@ -1759,6 +1769,32 @@
                     allowInput: true,
                     locale: fpLocale
                 });
+                // Global Time Mask Helper (HH:MM 24 jam)
+                document.addEventListener('input', function (e) {
+                    const el = e.target;
+                    if (!el.classList || !el.classList.contains('mask-time')) return;
+                    let digits = el.value.replace(/\D/g, '').slice(0, 4);
+                    if (digits.length >= 2) {
+                        const hh = Math.min(23, parseInt(digits.slice(0, 2), 10));
+                        digits = String(hh).padStart(2, '0') + digits.slice(2);
+                    }
+                    if (digits.length === 4) {
+                        const mm = Math.min(59, parseInt(digits.slice(2, 4), 10));
+                        digits = digits.slice(0, 2) + String(mm).padStart(2, '0');
+                    }
+                    el.value = digits.length > 2 ? digits.slice(0, 2) + ':' + digits.slice(2) : digits;
+                });
+                document.addEventListener('blur', function (e) {
+                    const el = e.target;
+                    if (!el.classList || !el.classList.contains('mask-time') || !el.value.trim()) return;
+                    let digits = el.value.replace(/\D/g, '').slice(0, 4);
+                    if (!digits) { el.value = ''; return; }
+                    if (digits.length <= 2) digits = digits.padStart(2, '0') + '00';
+                    else if (digits.length === 3) digits = '0' + digits;
+                    const hh = Math.min(23, parseInt(digits.slice(0, 2), 10));
+                    const mm = Math.min(59, parseInt(digits.slice(2, 4), 10));
+                    el.value = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+                }, true);
                 if (typeof monthSelectPlugin !== 'undefined') {
                     flatpickr('.flatpickr-month', {
                         locale: fpLocale,
@@ -1772,6 +1808,36 @@
                     });
                 }
             }
+
+            // Smooth scroll ke anchor (#hash) di dalam #v2MainContent (termasuk klik ulang di halaman yang sama)
+            function scrollToHashTarget(hash) {
+                if (!hash || hash.length < 2) return;
+                const target = document.getElementById(hash.slice(1));
+                const container = document.getElementById('v2MainContent');
+                if (!target || !container) return;
+                const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 84;
+                container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                target.classList.add('ring-2', 'ring-[var(--theme-color-1)]');
+                setTimeout(() => target.classList.remove('ring-2', 'ring-[var(--theme-color-1)]'), 1400);
+            }
+            if (window.location.hash) {
+                setTimeout(() => scrollToHashTarget(window.location.hash), 120);
+            }
+            window.addEventListener('hashchange', () => scrollToHashTarget(window.location.hash));
+            document.addEventListener('click', function (e) {
+                const a = e.target.closest('a[href*="#"]');
+                if (!a) return;
+                try {
+                    const url = new URL(a.href, window.location.origin);
+                    if (url.pathname === window.location.pathname && url.hash) {
+                        e.preventDefault();
+                        if (window.location.hash !== url.hash) {
+                            history.pushState(null, '', url.hash);
+                        }
+                        scrollToHashTarget(url.hash);
+                    }
+                } catch (_) {}
+            });
 
             // Set global modal default options: Static backdrop & no escape key close & allow focus outside modal
             if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
@@ -2272,7 +2338,9 @@
             }
             const $btn = $(form).find('button[type="submit"]').first();
             if ($btn.length && !$btn.prop('disabled')) {
-                $btn.prop('disabled', true).html('<svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Menyimpan...</span>');
+                $btn.prop('disabled', true)
+                    .addClass('inline-flex items-center justify-center gap-1.5 whitespace-nowrap opacity-80 cursor-wait')
+                    .html('<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Menyimpan...</span>');
             }
         });
 
@@ -2329,6 +2397,7 @@
                 text: 'Data yang dihapus tidak dapat dikembalikan.',
                 icon: 'warning',
                 showCancelButton: true,
+                reverseButtons: true,
                 confirmButtonColor: '#e11d48',
                 cancelButtonColor: '#64748b',
                 confirmButtonText: 'Ya, Hapus!',

@@ -6,6 +6,7 @@ use App\Models\Divisi;
 use App\Models\HariLaranganIzin;
 use App\Models\HostShift;
 use App\Models\Jabatan;
+use App\Models\JamKerja;
 use App\Models\PengaturanPerusahaan;
 use Illuminate\Database\Seeder;
 
@@ -119,6 +120,27 @@ class SopMasterSeeder extends Seeder
                     'hari_ke' => $l['hari'],
                     'berlaku_untuk' => $l['berlaku'],
                     'dikecualikan' => $l['kecuali'],
+                ]
+            );
+        }
+
+        // Master Jam Kerja (Shift) Default untuk Manajemen / Staff & CC
+        $jamKerjaPresets = [
+            ['kode' => 'JK-PAGI', 'nama' => 'Shift Pagi (08:00–17:00)', 'in' => '08:00:00', 'ist_out' => '12:00:00', 'ist_in' => '13:00:00', 'out' => '17:00:00', 'lintas' => false],
+            ['kode' => 'JK-SIANG', 'nama' => 'Shift Siang (13:00–21:00)', 'in' => '13:00:00', 'ist_out' => '17:00:00', 'ist_in' => '18:00:00', 'out' => '21:00:00', 'lintas' => false],
+            ['kode' => 'JK-MALAM', 'nama' => 'Shift Malam (22:00–06:00)', 'in' => '22:00:00', 'ist_out' => '02:00:00', 'ist_in' => '03:00:00', 'out' => '06:00:00', 'lintas' => true],
+        ];
+        foreach ($jamKerjaPresets as $jk) {
+            JamKerja::firstOrCreate(
+                ['kode' => $jk['kode']],
+                [
+                    'nama' => $jk['nama'],
+                    'jam_masuk' => $jk['in'],
+                    'jam_istirahat_keluar' => $jk['ist_out'],
+                    'jam_istirahat_masuk' => $jk['ist_in'],
+                    'jam_pulang' => $jk['out'],
+                    'lintas_hari' => $jk['lintas'],
+                    'is_aktif' => true,
                 ]
             );
         }

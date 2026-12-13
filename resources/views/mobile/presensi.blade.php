@@ -262,9 +262,9 @@
     {{-- SCREEN 3 (HOST LIVE) / HALAMAN UTAMA (NON-HOST): KAMERA & PRESENSI --}}
     <div @if($isHostLive) x-show="step === 3" x-cloak @endif class="space-y-3">
         {{-- Camera Preview --}}
-    <div class="w-full overflow-hidden rounded-2xl bg-slate-900 border border-slate-200/80 shadow-sm shrink-0"
+    <div class="relative w-full overflow-hidden rounded-2xl bg-slate-900 border border-slate-200/80 shadow-sm shrink-0"
          @if($isHostLive)
-             :class="activeSessionId ? 'sticky top-[calc(3.75rem+env(safe-area-inset-top)+0.5rem)] z-10' : 'relative'"
+             :class="activeSessionId ? '!sticky top-[calc(3.75rem+env(safe-area-inset-top)+0.5rem)] z-10' : ''"
              :style="activeSessionId ? 'height: 36vh; min-height: 250px;' : 'height: 44vh; min-height: 280px;'"
          @else
              style="height: 44vh; min-height: 280px;"
@@ -345,10 +345,12 @@
                         @else
                             {{ $jadwalHariIni->map(fn($j) => 'Shift ' . ($j->shift->shift_ke ?? '-') . ' (' . substr($j->shift->jam_mulai ?? '', 0, 5) . '–' . substr($j->shift->jam_selesai ?? '', 0, 5) . ' ' . ucfirst($j->platform) . ')')->implode(', ') }}
                         @endif
+                    @elseif(!empty($sched['is_libur']))
+                        Jadwal hari ini: <span class="font-semibold text-amber-200">{{ $sched['nama'] ?? 'Libur' }}</span>
                     @elseif($karyawan?->isContentCreator())
-                        Jadwal: 09:00 WIB (Target 4 hari/minggu)
+                        Jadwal: {{ $sched['masuk'] ?? ($ccJamMasuk ?? '09:00') }} – {{ $sched['pulang'] ?? ($ccJamPulang ?? '17:00') }} WIB (Target {{ $ccTargetMinggu ?? 4 }} hr/mgg)
                     @else
-                        Jadwal: 08:00 – 17:00 WIB
+                        Jadwal{{ ($sched['source'] ?? 'default') !== 'default' && !empty($sched['nama']) ? ' (' . $sched['nama'] . ')' : '' }}: {{ $sched['masuk'] ?? ($staffJamMasuk ?? '08:00') }} – {{ $sched['pulang'] ?? ($staffJamPulang ?? '17:00') }} WIB{{ !empty($sched['lintas_hari']) ? ' (+1)' : '' }}
                     @endif
                 </div>
             </div>
@@ -371,14 +373,19 @@
                         <span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Absen Masuk</span>
                     </div>
 
-                    <form action="{{ route('mobile.presensi.live.checkin') }}" method="POST" class="host-checkin-form m-0">
+                    <form action="{{ route('mobile.presensi.live.checkin') }}" method="POST" class="host-checkin-form m-0 space-y-2">
                         @csrf
                         <input type="hidden" name="platform" x-bind:value="selectedPlatform">
                         <input type="hidden" name="host_shift_id" x-bind:value="selectedShiftId">
                         <input type="hidden" name="host_schedule_id" x-bind:value="selectedScheduleId">
                         <input type="hidden" name="foto_selfie" class="host-selfie-input">
+                        <input type="hidden" name="lokasi" class="host-lokasi-input">
+                        <div class="host-gps-warn hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-800 flex items-center gap-1.5">
+                            <ion-icon name="warning-outline" class="text-sm shrink-0"></ion-icon>
+                            <span class="host-gps-warn-text">Menunggu sinyal GPS...</span>
+                        </div>
                         <button type="submit"
-                                class="w-full h-11 rounded-xl text-white text-xs font-bold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+                                class="host-submit-btn w-full h-11 rounded-xl text-white text-xs font-bold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
                                 style="background-color: {{ $t['primary'] }};">
                             <ion-icon name="camera-outline" class="text-base"></ion-icon>
                             <span>Absen Masuk Sekarang (Selfie &amp; GPS)</span>
@@ -401,9 +408,12 @@
                           enctype="multipart/form-data"
                           data-durasi-penuh="{{ $isDurasiPenuh ? '1' : '0' }}"
                           data-durasi-text="{{ $durasiSekarang }} / {{ $targetMenit }} menit"
+                          data-checkin-ts="{{ $activeSesi->jam_checkin?->timestamp ?? now()->timestamp }}"
+                          data-target-menit="{{ $targetMenit }}"
                           class="host-checkout-form space-y-2.5">
                         @csrf
                         <input type="hidden" name="foto_selfie" class="host-selfie-input">
+                        <input type="hidden" name="lokasi" class="host-lokasi-input">
                         <input type="hidden" name="alasan_sakit" value="0" class="host-alasan-sakit-input">
                         <input type="hidden" name="is_cohost" value="0" class="host-cohost-input">
                         <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs">
@@ -412,7 +422,7 @@
                                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                                     <span class="font-extrabold text-emerald-950 truncate">Sedang Live · Shift {{ $activeSesi->shift->shift_ke ?? '-' }} ({{ $platformLabel }})</span>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-md {{ $isDurasiPenuh ? 'bg-emerald-600' : 'bg-amber-500' }} text-white text-[10px] font-bold whitespace-nowrap shrink-0">
+                                <span class="host-durasi-badge px-2 py-0.5 rounded-md {{ $isDurasiPenuh ? 'bg-emerald-600' : 'bg-amber-500' }} text-white text-[10px] font-bold whitespace-nowrap shrink-0">
                                     {{ $isDurasiPenuh ? 'Durasi Penuh' : 'Pulang Cepat' }}
                                 </span>
                             </div>
@@ -423,7 +433,7 @@
                                 </div>
                                 <div class="pl-3">
                                     <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700/75">Durasi Berjalan</div>
-                                    <div class="text-xs font-extrabold text-emerald-900 tabular-nums mt-0.5">{{ $durasiSekarang }} / {{ $targetMenit }} mnt</div>
+                                    <div class="host-live-timer text-xs font-extrabold text-emerald-900 tabular-nums mt-0.5">{{ $durasiSekarang }} / {{ $targetMenit }} mnt</div>
                                 </div>
                             </div>
                         </div>
@@ -440,11 +450,25 @@
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Screenshot Live</label>
-                            <input type="file" name="screenshot" accept="image/*" class="w-full h-9 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white text-slate-700">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Screenshot Live <span class="text-[10px] font-normal text-slate-400">(Maks. 2MB)</span>
+                            </label>
+                            <input type="file" name="screenshot" accept="image/*" class="host-ss-input w-full h-9 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white text-slate-700">
+                            <div class="host-ss-preview hidden mt-2 p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5">
+                                <img src="" class="host-ss-thumb w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0 bg-white">
+                                <div class="min-w-0 flex-1">
+                                    <div class="host-ss-name text-[11px] font-semibold text-slate-700 truncate">-</div>
+                                    <div class="host-ss-size text-[10px] text-slate-500">-</div>
+                                </div>
+                            </div>
                         </div>
 
-                        <button type="submit" class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                        <div class="host-gps-warn hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-800 flex items-center gap-1.5">
+                            <ion-icon name="warning-outline" class="text-sm shrink-0"></ion-icon>
+                            <span class="host-gps-warn-text">Menunggu sinyal GPS...</span>
+                        </div>
+
+                        <button type="submit" class="host-submit-btn w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                             <ion-icon name="checkmark-done-outline" class="text-base"></ion-icon>
                             <span>Absen Pulang &amp; Kirim Laporan</span>
                         </button>
@@ -477,11 +501,18 @@
                     <input type="hidden" name="foto_selfie" id="fotoSelfieInput">
                     <input type="hidden" name="lokasi" id="lokasiInput">
                     @if(!$presensiHariIni)
-                        <button type="submit" class="w-full h-11 rounded-xl text-white text-sm font-semibold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2"
-                                style="background-color: {{ $t['primary'] }};">
-                            <ion-icon name="camera-outline" class="text-lg"></ion-icon>
-                            <span>Check-In Sekarang</span>
-                        </button>
+                        @if(!($windowMasuk['allowed'] ?? true))
+                            <button type="button" disabled class="w-full h-11 rounded-xl bg-slate-200 text-slate-500 text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+                                <ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>
+                                <span>Check-In Ditutup ({{ $windowMasuk['label'] }} WIB)</span>
+                            </button>
+                        @else
+                            <button type="submit" class="w-full h-11 rounded-xl text-white text-sm font-semibold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2"
+                                    style="background-color: {{ $t['primary'] }};">
+                                <ion-icon name="camera-outline" class="text-lg"></ion-icon>
+                                <span>Check-In Sekarang</span>
+                            </button>
+                        @endif
                     @elseif($absen4xAktif && !$presensiHariIni->jam_istirahat_keluar)
                         <button type="submit" class="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2">
                             <ion-icon name="cafe-outline" class="text-lg"></ion-icon>
@@ -493,10 +524,17 @@
                             <span>Absen Kembali Istirahat</span>
                         </button>
                     @elseif(!$presensiHariIni->jam_pulang)
-                        <button type="submit" class="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2">
-                            <ion-icon name="camera-outline" class="text-lg"></ion-icon>
-                            <span>Check-Out Pulang</span>
-                        </button>
+                        @if(!($windowPulang['allowed'] ?? true))
+                            <button type="button" disabled class="w-full h-11 rounded-xl bg-slate-200 text-slate-500 text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+                                <ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>
+                                <span>Check-Out Ditutup ({{ $windowPulang['label'] }} WIB)</span>
+                            </button>
+                        @else
+                            <button type="submit" class="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-xs active:scale-[0.99] transition flex items-center justify-center gap-2">
+                                <ion-icon name="camera-outline" class="text-lg"></ion-icon>
+                                <span>Check-Out Pulang</span>
+                            </button>
+                        @endif
                     @else
                         <div class="py-2.5 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium text-center flex items-center justify-center gap-1.5">
                             <ion-icon name="checkmark-circle" class="text-base text-emerald-600"></ion-icon>
@@ -569,14 +607,32 @@
                 const uLat = pos.coords.latitude, uLng = pos.coords.longitude;
                 const coord = uLat.toFixed(6) + ',' + uLng.toFixed(6);
                 if (lokasiInput) lokasiInput.value = coord;
+                document.querySelectorAll('.host-lokasi-input').forEach(el => { el.value = coord; });
                 if (gpsBadge) {
                     gpsBadge.innerHTML = '<ion-icon name="location" class="text-xs text-emerald-400"></ion-icon><span>GPS Aktif</span>';
                 }
                 const dist = calcDistanceMeters(uLat, uLng, cabangCoord[0], cabangCoord[1]);
+                const inRadius = dist <= cabangRadius;
                 if (jarakBadge) {
-                    const inRadius = dist <= cabangRadius;
                     jarakBadge.textContent = `${dist} m · ${inRadius ? 'Dalam Radius' : 'Luar Radius'} (${cabangRadius}m)`;
                     jarakBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-md tabular-nums ' + (inRadius ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700');
+                }
+                const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
+                document.querySelectorAll('.host-gps-warn').forEach(w => {
+                    const txt = w.querySelector('.host-gps-warn-text');
+                    if (!inRadius) {
+                        w.classList.remove('hidden');
+                        if (txt) txt.textContent = `Posisi Anda ${dist}m dari cabang (luar radius ${cabangRadius}m).`;
+                    } else {
+                        w.classList.add('hidden');
+                    }
+                });
+                if (enforceRadius) {
+                    document.querySelectorAll('.host-submit-btn').forEach(btn => {
+                        btn.disabled = !inRadius;
+                        btn.classList.toggle('opacity-50', !inRadius);
+                        btn.classList.toggle('cursor-not-allowed', !inRadius);
+                    });
                 }
                 if (mMap) {
                     userMarker = L.circleMarker([uLat, uLng], { radius: 7, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 }).addTo(mMap).bindPopup('Lokasi Anda');
@@ -586,6 +642,18 @@
             () => {
                 if (gpsBadge) {
                     gpsBadge.innerHTML = '<ion-icon name="location-outline" class="text-xs text-amber-300"></ion-icon><span>GPS Off</span>';
+                }
+                const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
+                document.querySelectorAll('.host-gps-warn').forEach(w => {
+                    const txt = w.querySelector('.host-gps-warn-text');
+                    w.classList.remove('hidden');
+                    if (txt) txt.textContent = 'GPS tidak aktif. Pastikan izin lokasi browser diizinkan.';
+                });
+                if (enforceRadius) {
+                    document.querySelectorAll('.host-submit-btn').forEach(btn => {
+                        btn.disabled = true;
+                        btn.classList.add('opacity-50', 'cursor-not-allowed');
+                    });
                 }
             }
         );
@@ -622,6 +690,74 @@
         }
     });
 
+    function setHostSubmitLoading(form) {
+        const btn = form.querySelector('.host-submit-btn');
+        if (!btn) return;
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-not-allowed');
+        btn.innerHTML = '<ion-icon name="hourglass-outline" class="text-base animate-spin"></ion-icon><span>Menyimpan...</span>';
+    }
+
+    document.querySelectorAll('.host-ss-input').forEach(input => {
+        input.addEventListener('change', function () {
+            const form = input.closest('form');
+            const preview = form?.querySelector('.host-ss-preview');
+            const thumb = preview?.querySelector('.host-ss-thumb');
+            const nameEl = preview?.querySelector('.host-ss-name');
+            const sizeEl = preview?.querySelector('.host-ss-size');
+            const file = input.files?.[0];
+
+            if (!file) {
+                preview?.classList.add('hidden');
+                return;
+            }
+
+            if (file.size > 2 * 1024 * 1024) {
+                input.value = '';
+                preview?.classList.add('hidden');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'File Terlalu Besar', text: 'Ukuran screenshot maksimal 2 MB.', confirmButtonColor: '{{ $t['primary'] }}' });
+                } else {
+                    alert('Ukuran screenshot maksimal 2 MB.');
+                }
+                return;
+            }
+
+            if (nameEl) nameEl.textContent = file.name;
+            if (sizeEl) sizeEl.textContent = (file.size / 1024).toFixed(0) + ' KB';
+            const reader = new FileReader();
+            reader.onload = ev => {
+                if (thumb) thumb.src = ev.target.result;
+                preview?.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
+    function refreshHostLiveTimers() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        document.querySelectorAll('.host-checkout-form').forEach(form => {
+            const checkinTs = parseInt(form.dataset.checkinTs || '0', 10);
+            const targetMenit = parseInt(form.dataset.targetMenit || '180', 10);
+            if (!checkinTs) return;
+
+            const mins = Math.max(1, Math.floor((nowSec - checkinTs) / 60));
+            const isPenuh = mins >= targetMenit;
+            form.dataset.durasiPenuh = isPenuh ? '1' : '0';
+            form.dataset.durasiText = `${mins} / ${targetMenit} menit`;
+
+            const timerEl = form.querySelector('.host-live-timer');
+            if (timerEl) timerEl.textContent = `${mins} / ${targetMenit} mnt`;
+
+            const badgeEl = form.querySelector('.host-durasi-badge');
+            if (badgeEl) {
+                badgeEl.textContent = isPenuh ? 'Durasi Penuh' : 'Pulang Cepat';
+                badgeEl.className = 'host-durasi-badge px-2 py-0.5 rounded-md text-white text-[10px] font-bold whitespace-nowrap shrink-0 ' + (isPenuh ? 'bg-emerald-600' : 'bg-amber-500');
+            }
+        });
+    }
+    setInterval(refreshHostLiveTimers, 15000);
+
     document.querySelectorAll('.host-checkin-form').forEach(form => {
         form.addEventListener('submit', function () {
             const targetInput = form.querySelector('.host-selfie-input');
@@ -629,6 +765,7 @@
             if (targetInput && dataUrl) {
                 targetInput.value = dataUrl;
             }
+            setHostSubmitLoading(form);
         });
     });
 
@@ -739,6 +876,7 @@
                         if (cohostInput) cohostInput.value = (cb && cb.checked) ? '1' : '0';
                         Swal.close();
                         form.dataset.confirmed = '1';
+                        setHostSubmitLoading(form);
                         form.submit();
                     };
 

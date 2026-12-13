@@ -45,6 +45,16 @@
                         <span>Generate ({{ $bulan }})</span>
                     </button>
                 </form>
+                @if($stats['poin_otomatis'] > 0)
+                    <form action="{{ route('poin.reset-generate') }}" method="POST" id="formResetGenerate" class="inline-flex m-0 p-0">
+                        @csrf @method('DELETE')
+                        <input type="hidden" name="bulan" value="{{ $bulan }}">
+                        <button type="submit" class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-rose-50 border border-rose-200/80 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer" title="Hapus semua poin hasil generate otomatis periode {{ $bulan }}">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Reset Generate</span>
+                        </button>
+                    </form>
+                @endif
                 <button type="button" id="btnOpenWarehouse"
                         class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
                     <i data-lucide="package-x" class="w-3.5 h-3.5 text-amber-600"></i>
@@ -90,11 +100,11 @@
             </div>
             <div class="p-3 sm:p-3.5 flex items-center justify-between">
                 <div class="space-y-0.5">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Aturan Denda WH</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Tarif Denda WH (SOP)</span>
                     <span class="text-lg sm:text-xl font-black font-mono-num block">
                         {{ $whRule ? 'Rp ' . number_format($whRule->nominal, 0, ',', '.') : 'Nonaktif' }}
                     </span>
-                    <span class="text-[10px] text-white/60 block">Toleransi: {{ $whRule->toleransi ?? 0 }} temuan</span>
+                    <span class="text-[10px] text-white/60 block">Per temuan · Toleransi: {{ $whRule->toleransi ?? 0 }} temuan</span>
                 </div>
                 <i data-lucide="sliders" class="w-9 h-9 text-white/[0.14]"></i>
             </div>
@@ -285,7 +295,7 @@
     <div>{{ $poinList->links() }}</div>
 
     <!-- 6. DENDA KOLEKTIF TIM WAREHOUSE -->
-    <div id="warehouse" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+    <div id="warehouse" class="scroll-mt-24 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
@@ -468,6 +478,20 @@
         if (poin !== undefined) {
             $('#mpPoinInput').val(poin);
         }
+    });
+    $('#formResetGenerate').on('submit', function (e) {
+        e.preventDefault();
+        const form = this;
+        Swal.fire({
+            title: 'Reset hasil generate {{ $bulan }}?',
+            text: 'Semua poin otomatis (telat, pulang cepat, izin larangan, jadwal kosong) periode ini akan dihapus. Input manual tetap aman.',
+            icon: 'warning',
+            showCancelButton: true,
+            reverseButtons: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Ya, Reset!',
+            cancelButtonText: 'Batal'
+        }).then((r) => { if (r.isConfirmed) form.submit(); });
     });
 </script>
 @endpush

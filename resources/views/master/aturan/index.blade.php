@@ -166,6 +166,11 @@
                                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
                                             <input type="number" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" class="w-full h-[34px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
                                         </div>
+                                    @elseif(str_contains($kb->key, 'jam_') || str_ends_with($kb->key, '_mulai') || str_ends_with($kb->key, '_berakhir'))
+                                        <div class="relative">
+                                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
+                                            <input type="text" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[34px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                        </div>
                                     @else
                                         <div class="relative">
                                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>

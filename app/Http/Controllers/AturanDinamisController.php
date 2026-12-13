@@ -10,6 +10,7 @@ use App\Models\HariLaranganIzin;
 use App\Models\HariLibur;
 use App\Models\HostShift;
 use App\Models\HostShiftRate;
+use App\Models\JamKerja;
 use App\Models\KategoriPelanggaran;
 use App\Models\MasterCuti;
 use App\Models\MasterPelanggaran;
@@ -21,10 +22,33 @@ use Illuminate\Support\Str;
 
 class AturanDinamisController extends Controller
 {
+    private const HIDDEN_LEGACY_KEYS = [
+        'staff_jam_masuk',
+        'staff_jam_istirahat_keluar',
+        'staff_jam_istirahat_masuk',
+        'staff_jam_pulang',
+        'cc_jam_masuk',
+        'cc_jam_pulang',
+    ];
+
     public function index(Request $request)
     {
         $tab = $request->query('tab', 'kebijakan');
-        $kebijakan = AturanKebijakan::orderBy('grup')->orderBy('id')->get();
+        $kebijakan = AturanKebijakan::whereNotIn('key', self::HIDDEN_LEGACY_KEYS)
+            ->orderBy('grup')
+            ->orderBy('id')
+            ->get();
+        $jamKerjaOpsi = ['' => '-- Gunakan Jam Manual (Fallback) --']
+            + JamKerja::where('is_aktif', true)
+                ->orderBy('jam_masuk')
+                ->get()
+                ->mapWithKeys(fn ($jk) => [(string) $jk->id => "{$jk->nama} (" . substr($jk->jam_masuk, 0, 5) . '–' . substr($jk->jam_pulang, 0, 5) . ($jk->lintas_hari ? ' +1' : '') . ')'])
+                ->all();
+        foreach ($kebijakan as $kb) {
+            if (in_array($kb->key, ['staff_default_jam_kerja_id', 'cc_default_jam_kerja_id'], true)) {
+                $kb->opsi = $jamKerjaOpsi;
+            }
+        }
         $telat = AturanKeterlambatan::orderBy('menit_min')->get();
         $pelanggaran = MasterPelanggaran::orderBy('kategori_pelanggaran')->orderBy('kode')->get();
         $kategoriPelanggaran = KategoriPelanggaran::orderBy('id')->get();
@@ -50,7 +74,7 @@ class AturanDinamisController extends Controller
         $nilaiMap = $request->input('nilai', []);
         $aktifIds = array_map('intval', (array) $request->input('aktif_ids', []));
 
-        foreach (AturanKebijakan::all() as $item) {
+        foreach (AturanKebijakan::whereNotIn('key', self::HIDDEN_LEGACY_KEYS)->get() as $item) {
             $newVal = $item->tipe === 'boolean'
                 ? (isset($nilaiMap[$item->id]) ? '1' : '0')
                 : (string) ($nilaiMap[$item->id] ?? $item->nilai);

@@ -32,6 +32,7 @@ class PermissionCatalog
                     'master.kategori_sop' => 'Kelola Kategori SOP',
                     'master.karyawan' => 'Kelola Data Karyawan',
                     'master.host_shift' => 'Kelola Shift & Tarif Host Live',
+                    'master.jam_kerja' => 'Kelola Master Jam Kerja & Shift (Manajemen & CC)',
                     'master.platform' => 'Kelola Master Platform Live',
                     'master.kalender' => 'Kelola Kalender & Hari Larangan',
                 ],
@@ -41,7 +42,9 @@ class PermissionCatalog
                 'icon' => 'activity',
                 'items' => [
                     'operasional.presensi' => 'Kelola Presensi Kantor & Konten',
+                    'operasional.jadwal_kerja' => 'Kelola Jadwal Kerja Karyawan (Mingguan & Tanggal)',
                     'operasional.host_live' => 'Kelola Jadwal, Sesi & Laporan Host Live',
+                    'operasional.koreksi_presensi' => 'Koreksi / Edit Data Presensi (Staff, CC & Host)',
                     'operasional.izin' => 'Kelola & Approve Pengajuan Izin/Sakit/Cuti',
                     'operasional.pinjaman' => 'Kelola Pinjaman & Kasbon',
                     'operasional.poin' => 'Kelola Negative Point & Denda Warehouse',
@@ -55,6 +58,14 @@ class PermissionCatalog
                     'payroll.manage' => 'Kelola Master Gaji, Generate & Finalisasi Payroll',
                     'kpi.template' => 'Kelola Template KPI Jabatan',
                     'kpi.penilaian' => 'Kelola Penilaian KPI Bulanan',
+                ],
+            ],
+            'laporan' => [
+                'label' => 'Laporan',
+                'icon' => 'file-bar-chart',
+                'items' => [
+                    'laporan.presensi_reguler' => 'Lihat & Cetak Laporan Presensi Staff & Content Creator',
+                    'laporan.presensi_host' => 'Lihat & Cetak Laporan Presensi Host Live',
                 ],
             ],
             'pengaturan' => [

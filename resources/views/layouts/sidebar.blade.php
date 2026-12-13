@@ -166,6 +166,12 @@
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
+                        <a href="{{ route('jam-kerja.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('jam-kerja.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <span>Jam Kerja (Shift)</span>
+                            @if(request()->routeIs('jam-kerja.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
+                        </a>
+                    </div>
+                    <div class="sidebar-tree-branch">
                         <a href="{{ route('host-shifts.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-shifts.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
                             <span>Shift &amp; Tarif Host Live</span>
                             @if(request()->routeIs('host-shifts.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
@@ -189,7 +195,7 @@
         @endcanany
 
         <!-- OPERASIONAL & ABSENSI -->
-        @canany(['operasional.presensi', 'operasional.host_live', 'operasional.izin'])
+        @canany(['operasional.presensi', 'operasional.jadwal_kerja', 'operasional.host_live', 'operasional.izin'])
         <div>
             <span class="text-[10px] font-bold uppercase tracking-wider text-white/50 px-2 block mb-1">
                 OPERASIONAL &amp; ABSENSI
@@ -201,6 +207,15 @@
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="fingerprint" class="w-4 h-4 {{ request()->routeIs('presensi.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Absensi Kantor &amp; CC</span>
+                    </div>
+                </a>
+                @endcan
+                @can('operasional.jadwal_kerja')
+                <a href="{{ route('jadwal-kerja.index') }}"
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('jadwal-kerja.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="calendar-range" class="w-4 h-4 {{ request()->routeIs('jadwal-kerja.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
+                        <span>Jadwal Kerja Karyawan</span>
                     </div>
                 </a>
                 @endcan
@@ -264,34 +279,15 @@
                 EVALUASI &amp; PENGGAJIAN
             </span>
             <div class="space-y-0.5">
-                <div x-data="{ open: {{ request()->routeIs('poin.*') ? 'true' : 'false' }} }" class="space-y-0.5">
-                    <button @click="open = !open"
-                            type="button"
-                            :class="open ? 'bg-white/15 text-white font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'"
-                            class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 group cursor-pointer">
-                        <div class="flex items-center gap-2.5">
-                            <i data-lucide="alert-triangle" class="w-4 h-4 text-white/70 group-hover:text-white"></i>
-                            <span>Poin &amp; Potongan</span>
-                        </div>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-white/60 transition-transform duration-200" :class="open ? 'rotate-180 text-white' : 'text-white/60'"></i>
-                    </button>
-                    <div x-show="open" x-cloak
-                         x-transition:enter="transition ease-out duration-150"
-                         x-transition:enter-start="opacity-0 -translate-y-1"
-                         x-transition:enter-end="opacity-100 translate-y-0"
-                         class="sidebar-tree-container space-y-0.5">
-                        <div class="sidebar-tree-branch">
-                            <a href="{{ route('poin.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('poin.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
-                                <span>Negative Point</span>
-                            </a>
-                        </div>
-                        <div class="sidebar-tree-branch">
-                            <a href="{{ route('poin.index') }}#warehouse" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 text-white/75 hover:text-white hover:bg-white/10 font-medium">
-                                <span>Insiden Tim Warehouse</span>
-                            </a>
-                        </div>
+                @can('operasional.poin')
+                <a href="{{ route('poin.index') }}"
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('poin.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 {{ request()->routeIs('poin.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
+                        <span>Poin &amp; Denda</span>
                     </div>
-                </div>
+                </a>
+                @endcan
 
                 <a href="{{ route('pinjaman.index') }}"
                    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('pinjaman.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
@@ -337,6 +333,35 @@
                         <span>Payroll &amp; Slip Gaji</span>
                     </div>
                 </a>
+            </div>
+        </div>
+        @endcanany
+
+        <!-- LAPORAN -->
+        @canany(['laporan.presensi_reguler', 'laporan.presensi_host'])
+        <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-white/50 px-2 block mb-1">
+                LAPORAN
+            </span>
+            <div class="space-y-0.5">
+                @can('laporan.presensi_reguler')
+                <a href="{{ route('laporan.presensi') }}"
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi') || request()->routeIs('laporan.presensi.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="clipboard-list" class="w-4 h-4 {{ request()->routeIs('laporan.presensi') || request()->routeIs('laporan.presensi.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
+                        <span>Presensi Staff &amp; CC</span>
+                    </div>
+                </a>
+                @endcan
+                @can('laporan.presensi_host')
+                <a href="{{ route('laporan.presensi-host') }}"
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi-host*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="file-bar-chart" class="w-4 h-4 {{ request()->routeIs('laporan.presensi-host*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
+                        <span>Presensi Host Live</span>
+                    </div>
+                </a>
+                @endcan
             </div>
         </div>
         @endcanany

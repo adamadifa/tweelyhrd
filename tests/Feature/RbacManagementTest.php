@@ -6,6 +6,7 @@ use App\Models\HostLiveSession;
 use App\Models\HostShift;
 use App\Models\Karyawan;
 use App\Models\MasterPlatform;
+use App\Models\Presensi;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\KategoriSopSeeder;
@@ -176,17 +177,54 @@ class RbacManagementTest extends TestCase
             ])
             ->assertSessionHas('error');
 
-        // Dalam jendela aktif (05:05) -> berhasil
+        // Dalam jendela aktif (05:05) tapi di luar radius cabang -> ditolak
         Carbon::setTestNow(now()->setTime(5, 5));
         $this->actingAs($hostUser)
             ->post(route('mobile.presensi.live.checkin'), [
                 'platform' => 'lazada',
                 'host_shift_id' => $shift->id,
+                'lokasi' => '-6.200000,106.800000',
+            ])
+            ->assertSessionHas('error');
+
+        // Dalam jendela aktif (05:05) & dalam radius -> berhasil
+        $this->actingAs($hostUser)
+            ->post(route('mobile.presensi.live.checkin'), [
+                'platform' => 'lazada',
+                'host_shift_id' => $shift->id,
+                'lokasi' => '-7.327400,108.220700',
             ])
             ->assertSessionHas('success');
 
         $session = HostLiveSession::where('karyawan_id', $karyawan->id)->firstOrFail();
         $this->assertNull($session->jam_checkout);
+
+        // Tidak boleh check-in shift/platform lain selagi masih ada sesi aktif (belum absen pulang)
+        $shift2 = HostShift::where('shift_ke', 2)->first();
+        if ($shift2) {
+            $this->actingAs($hostUser)
+                ->post(route('mobile.presensi.live.checkin'), [
+                    'platform' => 'shopee',
+                    'host_shift_id' => $shift2->id,
+                ])
+                ->assertSessionHas('error');
+        }
+
+        // Tidak boleh host lain check-in pada shift & platform yang sudah diisi hari ini
+        $otherHost = Karyawan::create([
+            'nik' => 'TWL-HL-100',
+            'nama_lengkap' => 'Host Kedua',
+            'kategori_kerja' => 'hl',
+            'status_karyawan' => 'Tetap',
+            'is_aktif' => true,
+        ]);
+        $this->actingAs($superAdmin)->post(route('karyawan.generate-user', $otherHost));
+        $this->actingAs($otherHost->fresh()->user)
+            ->post(route('mobile.presensi.live.checkin'), [
+                'platform' => 'lazada',
+                'host_shift_id' => $shift->id,
+            ])
+            ->assertSessionHas('error');
 
         Carbon::setTestNow(now()->setTime(8, 5));
         $this->actingAs($hostUser)
@@ -195,6 +233,7 @@ class RbacManagementTest extends TestCase
                 'durasi_menit_aktual' => 180,
                 'qty_terjual' => 12,
                 'tap_layar' => 26000,
+                'lokasi' => '-7.327400,108.220700',
             ])
             ->assertSessionHas('success');
 
@@ -228,5 +267,109 @@ class RbacManagementTest extends TestCase
         $this->actingAs($leader)->get(route('host-live.sesi'))->assertOk();
         $this->actingAs($leader)->get(route('payroll.index'))->assertForbidden();
         $this->actingAs($leader)->get(route('karyawan.index'))->assertForbidden();
+    }
+
+    public function test_koreksi_presensi_requires_dedicated_permission(): void
+    {
+        $this->seed([KategoriSopSeeder::class, SopMasterSeeder::class]);
+        $hrd = User::where('email', 'hrd@tweely.id')->firstOrFail();
+        $leader = User::factory()->create();
+        $leader->assignRole('Leader');
+
+        $staff = Karyawan::create([
+            'nik' => 'TWL-301',
+            'nama_lengkap' => 'Budi Staff',
+            'kategori_kerja' => 'kantor',
+            'status_karyawan' => 'Tetap',
+            'is_aktif' => true,
+        ]);
+
+        $host = Karyawan::create([
+            'nik' => 'TWL-302',
+            'nama_lengkap' => 'Rina Host',
+            'kategori_kerja' => 'hl',
+            'status_karyawan' => 'Tetap',
+            'is_aktif' => true,
+        ]);
+
+        $shift = HostShift::orderBy('shift_ke')->firstOrFail();
+
+        $presensi = Presensi::create([
+            'karyawan_id' => $staff->id,
+            'tanggal' => now()->format('Y-m-d'),
+            'jam_masuk' => '08:05:00',
+            'jam_pulang' => '17:00:00',
+            'status' => 'hadir',
+            'menit_terlambat' => 5,
+            'menit_lembur' => 0,
+        ]);
+
+        $sesi = HostLiveSession::create([
+            'karyawan_id' => $host->id,
+            'host_shift_id' => $shift->id,
+            'platform' => 'shopee',
+            'tanggal' => now()->format('Y-m-d'),
+            'jam_checkin' => '09:15:00',
+            'jam_checkout' => '12:00:00',
+            'durasi_menit_aktual' => 165,
+            'status_selesai' => 'penuh',
+            'upah_terhitung' => 40000,
+        ]);
+
+        // Leader tanpa permission operasional.koreksi_presensi ditolak (403)
+        $this->actingAs($leader)
+            ->put(route('presensi.update', $presensi), [
+                'tanggal' => now()->format('Y-m-d'),
+                'status' => 'hadir',
+                'jam_masuk' => '07:55',
+                'jam_pulang' => '17:00',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($leader)
+            ->put(route('host-live.sesi.update', $sesi), [
+                'karyawan_id' => $host->id,
+                'host_shift_id' => $shift->id,
+                'platform' => 'shopee',
+                'tanggal' => now()->format('Y-m-d'),
+                'jam_checkin' => '09:00',
+                'jam_checkout' => '12:00',
+                'status_selesai' => 'penuh',
+            ])
+            ->assertForbidden();
+
+        // HRD dengan permission operasional.koreksi_presensi berhasil koreksi data
+        $this->actingAs($hrd)
+            ->put(route('presensi.update', $presensi), [
+                'tanggal' => now()->format('Y-m-d'),
+                'status' => 'hadir',
+                'jam_masuk' => '07:55',
+                'jam_pulang' => '17:00',
+                'keterangan' => 'Koreksi fingerprint error',
+            ])
+            ->assertRedirect();
+
+        $presensi->refresh();
+        $this->assertSame('07:55', $presensi->jam_masuk);
+        $this->assertSame(0, (int) $presensi->menit_terlambat);
+        $this->assertSame('Koreksi fingerprint error', $presensi->keterangan);
+
+        $this->actingAs($hrd)
+            ->put(route('host-live.sesi.update', $sesi), [
+                'karyawan_id' => $staff->id, // harus diabaikan, host tidak boleh berubah
+                'host_shift_id' => $shift->id,
+                'platform' => 'tiktok',
+                'tanggal' => now()->format('Y-m-d'),
+                'jam_checkin' => '09:00',
+                'jam_checkout' => '12:00',
+                'status_selesai' => 'penuh',
+            ])
+            ->assertRedirect();
+
+        $sesi->refresh();
+        $this->assertSame($host->id, $sesi->karyawan_id);
+        $this->assertSame('tiktok', $sesi->platform);
+        $this->assertSame('09:00', $sesi->jam_checkin->format('H:i'));
+        $this->assertSame(180, (int) $sesi->durasi_menit_aktual);
     }
 }

@@ -134,6 +134,7 @@ class KaryawanController extends Controller
             'jabatan_id' => ['nullable', 'exists:jabatan,id'],
             'cabang_id' => ['nullable', 'exists:cabang,id'],
             'kategori_kerja' => ['required', 'exists:kategori_sop,kode'],
+            'warna_badge' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'status_karyawan' => ['required', 'in:Tetap,Kontrak,Probation,Freelance'],
             'tanggal_masuk' => ['nullable', 'date'],
             'foto' => ['nullable', 'image', 'max:2048'],

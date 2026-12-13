@@ -47,6 +47,12 @@ class Policy
         return (int) static::get($key, $default);
     }
 
+    public static function time(string $key, string $default = '08:00'): string
+    {
+        $raw = (string) static::get($key, $default);
+        return preg_match('/^\d{2}:\d{2}/', $raw) ? substr($raw, 0, 5) : $default;
+    }
+
     public static function enabled(string $key, bool $default = false): bool
     {
         $item = static::loadAll()[$key] ?? null;

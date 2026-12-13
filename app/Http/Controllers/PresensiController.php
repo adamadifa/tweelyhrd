@@ -8,7 +8,9 @@ use App\Models\IzinPengajuan;
 use App\Models\Karyawan;
 use App\Models\PengaturanPerusahaan;
 use App\Models\Presensi;
+use App\Support\CcWeeklyCalculator;
 use App\Support\Policy;
+use App\Support\WorkScheduleResolver;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -78,49 +80,29 @@ class PresensiController extends Controller
 
         $defaultCabang = Cabang::where('is_aktif', true)->first();
 
-        // Rekap mingguan Content Creator (Senin-Minggu, target dinamis Policy)
-        $ccTargetMinggu = Policy::int('cc_target_hari_minggu', 4);
+        // Rekap mingguan Content Creator (Senin-Minggu, dinamis sesuai kebijakan parsial & kompensasi)
+        $ccJamMasuk = Policy::time('cc_jam_masuk', '09:00');
+        $staffJamMasuk = Policy::time('staff_jam_masuk', '08:00');
+        $staffJamPulang = Policy::time('staff_jam_pulang', '17:00');
+        $staffIstKeluar = Policy::time('staff_jam_istirahat_keluar', '12:00');
+        $staffIstMasuk = Policy::time('staff_jam_istirahat_masuk', '13:00');
         $ccList = Karyawan::whereIn('kategori_kerja', Karyawan::contentCreatorCodes())->where('is_aktif', true)->orderBy('nama_lengkap')->get();
-        $ccPresensi = Presensi::whereIn('karyawan_id', $ccList->pluck('id'))
-            ->whereYear('tanggal', (int) $tahun)
-            ->whereMonth('tanggal', (int) $bln)
-            ->whereIn('status', ['hadir', 'setengah_hari'])
-            ->get()
-            ->groupBy('karyawan_id');
 
-        $startMonth = Carbon::createFromDate((int) $tahun, (int) $bln, 1);
-        $endMonth = $startMonth->copy()->endOfMonth();
-        $weeks = [];
-        $cursor = $startMonth->copy()->startOfWeek(Carbon::MONDAY);
-        $wIdx = 1;
-        while ($cursor->lte($endMonth)) {
-            $wStart = $cursor->copy();
-            $wEnd = $cursor->copy()->endOfWeek(Carbon::SUNDAY);
-            $weeks[] = ['label' => "M{$wIdx} ({$wStart->format('d/m')}–{$wEnd->format('d/m')})", 'start' => $wStart, 'end' => $wEnd];
-            $cursor->addWeek();
-            $wIdx++;
-        }
+        $startMonth = Carbon::createFromDate((int) $tahun, (int) $bln, 1)->startOfDay();
+        $endMonth = $startMonth->copy()->endOfMonth()->endOfDay();
+        $ccEval = CcWeeklyCalculator::evaluateMonth($startMonth, $endMonth, $ccList->pluck('id'), now()->endOfDay());
+        $ccTargetMinggu = $ccEval['target_minggu'];
+        $ccParsialMode = $ccEval['parsial_mode'];
+        $ccKompensasi = $ccEval['kompensasi_antar_minggu'];
+        $weeks = $ccEval['weeks'];
 
-        $ccWeeklySummary = $ccList->map(function ($cc) use ($ccPresensi, $weeks, $ccTargetMinggu) {
-            $rows = $ccPresensi->get($cc->id, collect());
-            $mingguan = [];
-            $totalKurang = 0;
-            $totalLebih = 0;
-            foreach ($weeks as $w) {
-                $hadir = $rows->filter(fn ($p) => $p->tanggal->between($w['start'], $w['end']))->count();
-                $selisih = $hadir - $ccTargetMinggu;
-                if ($selisih < 0) {
-                    $totalKurang += abs($selisih);
-                } elseif ($selisih > 0) {
-                    $totalLebih += $selisih;
-                }
-                $mingguan[] = ['hadir' => $hadir, 'selisih' => $selisih];
-            }
+        $ccWeeklySummary = $ccList->map(function ($cc) use ($ccEval) {
+            $res = $ccEval['by_karyawan'][$cc->id] ?? ['mingguan' => [], 'total_kurang' => 0, 'total_lebih' => 0];
             return [
                 'karyawan' => $cc,
-                'mingguan' => $mingguan,
-                'total_kurang' => $totalKurang,
-                'total_lebih' => $totalLebih,
+                'mingguan' => $res['mingguan'],
+                'total_kurang' => $res['total_kurang'],
+                'total_lebih' => $res['total_lebih'],
             ];
         });
 
@@ -137,7 +119,14 @@ class PresensiController extends Controller
             'defaultCabang',
             'weeks',
             'ccWeeklySummary',
-            'ccTargetMinggu'
+            'ccTargetMinggu',
+            'ccJamMasuk',
+            'staffJamMasuk',
+            'staffJamPulang',
+            'staffIstKeluar',
+            'staffIstMasuk',
+            'ccParsialMode',
+            'ccKompensasi'
         ));
     }
 
@@ -173,12 +162,47 @@ class PresensiController extends Controller
         ]);
 
         $karyawan = Karyawan::findOrFail($data['karyawan_id']);
+        $payload = $this->buildPresensiPayload($request, $karyawan, $data);
+
+        Presensi::updateOrCreate(
+            ['karyawan_id' => $data['karyawan_id'], 'tanggal' => $data['tanggal']],
+            $payload
+        );
+
+        return back()->with('success', "Absensi {$karyawan->nama_lengkap} disimpan (telat: {$payload['menit_telat']} menit).");
+    }
+
+    public function update(Request $request, Presensi $presensi)
+    {
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'jam_masuk' => ['nullable'],
+            'jam_istirahat_keluar' => ['nullable'],
+            'jam_istirahat_masuk' => ['nullable'],
+            'jam_pulang' => ['nullable'],
+            'status' => ['required', 'in:hadir,setengah_hari,izin,sakit,cuti,alpha'],
+            'keterangan' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $karyawan = $presensi->karyawan;
+        $payload = $this->buildPresensiPayload($request, $karyawan, $data);
+        $payload['tanggal'] = $data['tanggal'];
+
+        $presensi->update($payload);
+
+        return back()->with('success', "Koreksi absensi {$karyawan->nama_lengkap} disimpan (telat: {$payload['menit_telat']} menit).");
+    }
+
+    private function buildPresensiPayload(Request $request, Karyawan $karyawan, array $data): array
+    {
         $menitTelat = 0;
         $menitLembur = 0;
         $isPulangCepatTanpaIzin = $request->boolean('is_pulang_cepat_tanpa_izin');
 
+        $sched = WorkScheduleResolver::resolveFor($karyawan, $data['tanggal']);
+
         if (in_array($data['status'], ['hadir', 'setengah_hari'], true) && !empty($data['jam_masuk'])) {
-            $batas = $karyawan->isContentCreator() ? '09:00:00' : '08:00:00';
+            $batas = $sched['jam_masuk'] . ':00';
             $masuk = Carbon::parse($data['tanggal'] . ' ' . $data['jam_masuk']);
             $target = Carbon::parse($data['tanggal'] . ' ' . $batas);
             if ($masuk->greaterThan($target)) {
@@ -187,8 +211,16 @@ class PresensiController extends Controller
         }
 
         if ($data['status'] === 'hadir' && !empty($data['jam_pulang'])) {
+            $batasPulangStr = $sched['jam_pulang'] . ':00';
+            $masukRef = Carbon::parse($data['tanggal'] . ' ' . $sched['jam_masuk'] . ':00');
             $pulang = Carbon::parse($data['tanggal'] . ' ' . $data['jam_pulang']);
-            $batasPulang = Carbon::parse($data['tanggal'] . ' 17:00:00');
+            $batasPulang = Carbon::parse($data['tanggal'] . ' ' . $batasPulangStr);
+            if (!empty($sched['lintas_hari']) && $batasPulang->lessThanOrEqualTo($masukRef)) {
+                $batasPulang->addDay();
+                if ($pulang->lessThan($masukRef)) {
+                    $pulang->addDay();
+                }
+            }
             if ($pulang->greaterThan($batasPulang)) {
                 $menitLembur = (int) $batasPulang->diffInMinutes($pulang);
             } elseif ($karyawan->isStaffReguler() && $pulang->lessThan($batasPulang)) {
@@ -196,6 +228,10 @@ class PresensiController extends Controller
                     ->where('status', 'disetujui')
                     ->whereDate('tanggal_mulai', '<=', $data['tanggal'])
                     ->whereDate('tanggal_selesai', '>=', $data['tanggal'])
+                    ->where(function ($q) {
+                        $q->where('jenis', 'IZIN-PULANG-CEPAT')
+                          ->orWhereHas('masterCuti', fn ($mc) => $mc->where('kategori', 'pulang_cepat'));
+                    })
                     ->exists();
                 if (!$adaIzin) {
                     $isPulangCepatTanpaIzin = true;
@@ -203,22 +239,18 @@ class PresensiController extends Controller
             }
         }
 
-        Presensi::updateOrCreate(
-            ['karyawan_id' => $data['karyawan_id'], 'tanggal' => $data['tanggal']],
-            [
-                'jam_masuk' => $data['jam_masuk'] ?? null,
-                'jam_istirahat_keluar' => $data['jam_istirahat_keluar'] ?? null,
-                'jam_istirahat_masuk' => $data['jam_istirahat_masuk'] ?? null,
-                'jam_pulang' => $data['jam_pulang'] ?? null,
-                'menit_telat' => $menitTelat,
-                'menit_lembur' => $menitLembur,
-                'is_pulang_cepat_tanpa_izin' => $isPulangCepatTanpaIzin,
-                'status' => $data['status'],
-                'keterangan' => $data['keterangan'] ?? null,
-            ]
-        );
-
-        return back()->with('success', "Absensi {$karyawan->nama_lengkap} disimpan (telat: {$menitTelat} menit).");
+        return [
+            'jam_kerja_id' => $sched['jam_kerja_id'] ?? null,
+            'jam_masuk' => $data['jam_masuk'] ?? null,
+            'jam_istirahat_keluar' => $data['jam_istirahat_keluar'] ?? null,
+            'jam_istirahat_masuk' => $data['jam_istirahat_masuk'] ?? null,
+            'jam_pulang' => $data['jam_pulang'] ?? null,
+            'menit_telat' => $menitTelat,
+            'menit_lembur' => $menitLembur,
+            'is_pulang_cepat_tanpa_izin' => $isPulangCepatTanpaIzin,
+            'status' => $data['status'],
+            'keterangan' => $data['keterangan'] ?? null,
+        ];
     }
 
     public function destroy(Presensi $presensi)

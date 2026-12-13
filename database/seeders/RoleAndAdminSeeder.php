@@ -45,10 +45,13 @@ class RoleAndAdminSeeder extends Seeder
         Role::findByName('Leader', 'web')->syncPermissions([
             'dashboard.view',
             'operasional.presensi',
+            'operasional.jadwal_kerja',
             'operasional.host_live',
             'operasional.izin',
             'operasional.poin',
             'kpi.penilaian',
+            'laporan.presensi_reguler',
+            'laporan.presensi_host',
         ]);
 
         $superAdmin = User::firstOrCreate(

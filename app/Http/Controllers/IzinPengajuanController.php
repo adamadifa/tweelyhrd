@@ -6,7 +6,9 @@ use App\Models\HariLaranganIzin;
 use App\Models\IzinPengajuan;
 use App\Models\Karyawan;
 use App\Models\MasterCuti;
+use App\Models\Presensi;
 use App\Support\Policy;
+use App\Support\WorkScheduleResolver;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -121,12 +123,41 @@ class IzinPengajuanController extends Controller
 
     public function approve(IzinPengajuan $izin)
     {
+        $izin->load(['masterCuti', 'karyawan']);
         $izin->update([
             'status' => 'disetujui',
             'approved_by' => auth()->id(),
             'approved_at' => now(),
         ]);
-        return back()->with('success', 'Pengajuan disetujui.');
+
+        $kategori = $izin->masterCuti?->kategori ?? 'izin';
+        $period = CarbonPeriod::create($izin->tanggal_mulai, $izin->tanggal_selesai);
+
+        if ($kategori === 'pulang_cepat' || $izin->jenis === 'IZIN-PULANG-CEPAT') {
+            Presensi::where('karyawan_id', $izin->karyawan_id)
+                ->whereBetween('tanggal', [$izin->tanggal_mulai->toDateString(), $izin->tanggal_selesai->toDateString()])
+                ->where('is_pulang_cepat_tanpa_izin', true)
+                ->update(['is_pulang_cepat_tanpa_izin' => false]);
+        } elseif (in_array($kategori, ['izin', 'sakit', 'cuti'], true)) {
+            $ket = ($izin->masterCuti?->nama_cuti ?? ucfirst($kategori)) . ($izin->alasan ? ' — ' . $izin->alasan : '');
+            foreach ($period as $d) {
+                if ($izin->karyawan && WorkScheduleResolver::resolveFor($izin->karyawan, $d)['is_libur']) {
+                    continue;
+                }
+                Presensi::updateOrCreate(
+                    ['karyawan_id' => $izin->karyawan_id, 'tanggal' => $d->toDateString()],
+                    [
+                        'status' => $kategori,
+                        'menit_telat' => 0,
+                        'menit_lembur' => 0,
+                        'is_pulang_cepat_tanpa_izin' => false,
+                        'keterangan' => $ket,
+                    ]
+                );
+            }
+        }
+
+        return back()->with('success', 'Pengajuan disetujui & presensi disinkronkan.');
     }
 
     public function reject(IzinPengajuan $izin)

@@ -65,10 +65,9 @@ class SopRulesSeeder extends Seeder
             ['kode' => 'CS-SAMPAH-PENUH', 'kat' => 'cleaning_service', 'nama' => 'Sampah Tidak Dibuang Tepat Waktu', 'poin' => 1, 'auto' => false, 'ket' => 'Tempat sampah penuh/bau di jam kerja'],
             ['kode' => 'CS-ALAT-HILANG', 'kat' => 'cleaning_service', 'nama' => 'Alat Kebersihan Tidak Dirapikan / Rusak Lalai', 'poin' => 1, 'auto' => false, 'ket' => 'Perlengkapan tidak dikembalikan ke tempatnya'],
 
-            // Host Live (4)
+            // Host Live (3)
             ['kode' => 'JADWAL-KOSONG', 'kat' => 'host_live', 'nama' => 'Jadwal Host Live Kosong (Tidak Backup)', 'poin' => 4, 'auto' => true, 'ket' => '4 poin untuk host lain di luar pengecualian'],
             ['kode' => 'MP-VIOLATION', 'kat' => 'host_live', 'nama' => 'Pelanggaran Host Live di Marketplace', 'poin' => 2, 'auto' => false, 'ket' => 'Pelanggaran kebijakan live TikTok / Shopee'],
-            ['kode' => 'HST-NO-REPORT', 'kat' => 'host_live', 'nama' => 'Tidak Mengisi Laporan / Screenshot Sesi Live', 'poin' => 1, 'auto' => false, 'ket' => 'Laporan qty & tap layar tidak dikirim pasca shift'],
             ['kode' => 'HST-STUDIO-KOTOR', 'kat' => 'host_live', 'nama' => 'Studio Live Tidak Dirapikan Setelah Sesi', 'poin' => 1, 'auto' => false, 'ket' => 'Properti, lighting, atau produk sampel berantakan'],
         ];
         foreach ($pelanggaran as $p) {
@@ -92,6 +91,7 @@ class SopRulesSeeder extends Seeder
             ['kode' => 'CUTI-TAHUN', 'nama' => 'Cuti Tahunan / Hari Raya', 'kat' => 'cuti', 'kuota' => 7, 'potong' => false, 'bentrok' => true, 'dok' => false, 'aktif' => false],
             ['kode' => 'IZIN-SAKIT', 'nama' => 'Izin Sakit', 'kat' => 'sakit', 'kuota' => 30, 'potong' => false, 'bentrok' => false, 'dok' => true, 'aktif' => true],
             ['kode' => 'IZIN-PRIBADI', 'nama' => 'Izin Keperluan', 'kat' => 'izin', 'kuota' => 12, 'potong' => true, 'bentrok' => true, 'dok' => false, 'aktif' => true],
+            ['kode' => 'IZIN-PULANG-CEPAT', 'nama' => 'Izin Pulang Cepat', 'kat' => 'pulang_cepat', 'kuota' => 12, 'potong' => false, 'bentrok' => false, 'dok' => false, 'aktif' => true],
         ];
         foreach ($cuti as $c) {
             MasterCuti::firstOrCreate(

@@ -21,6 +21,7 @@ use App\Models\Presensi;
 use App\Models\SlipGaji;
 use App\Models\User;
 use App\Support\Policy;
+use App\Support\WorkScheduleResolver;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -30,6 +31,53 @@ use Illuminate\Support\Facades\Storage;
 
 class MobilePortalController extends Controller
 {
+    private function scheduledTimes(Karyawan $karyawan, ?Carbon $tanggal = null): array
+    {
+        $res = WorkScheduleResolver::resolveFor($karyawan, $tanggal ?? now());
+
+        return [
+            'jam_kerja_id' => $res['jam_kerja_id'],
+            'masuk' => $res['jam_masuk'],
+            'pulang' => $res['jam_pulang'],
+            'is_libur' => $res['is_libur'],
+            'lintas_hari' => $res['lintas_hari'],
+            'nama' => $res['nama'],
+            'source' => $res['source'],
+        ];
+    }
+
+    private function evalRelativeWindow(string $baseTime, string $beforeKey, string $afterKey, Carbon $now): array
+    {
+        $beforeRaw = Policy::get($beforeKey);
+        $afterRaw = Policy::get($afterKey);
+        $anchor = Carbon::parse($now->toDateString() . ' ' . $baseTime . ':00');
+
+        $start = $beforeRaw !== null ? $anchor->copy()->subMinutes(max(0, (int) $beforeRaw)) : null;
+        $end = $afterRaw !== null ? $anchor->copy()->addMinutes(max(0, (int) $afterRaw)) : null;
+
+        $allowed = true;
+        if ($start && $now->lessThan($start)) {
+            $allowed = false;
+        }
+        if ($end && $now->greaterThan($end)) {
+            $allowed = false;
+        }
+
+        $label = match (true) {
+            $start && $end => "{$start->format('H:i')} – {$end->format('H:i')}",
+            (bool) $start => "mulai {$start->format('H:i')}",
+            (bool) $end => "s/d {$end->format('H:i')}",
+            default => 'Bebas',
+        };
+
+        return [
+            'mulai' => $start?->format('H:i'),
+            'berakhir' => $end?->format('H:i'),
+            'allowed' => $allowed,
+            'label' => $label,
+        ];
+    }
+
     private function currentKaryawan(): ?Karyawan
     {
         return Karyawan::with(['divisi', 'jabatan', 'cabang'])
@@ -130,6 +178,16 @@ class MobilePortalController extends Controller
         $hariLiburHariIni = HariLibur::where('is_aktif', true)->whereDate('tanggal', $today)->first();
         $cabang = $karyawan?->cabang ?? Cabang::where('is_aktif', true)->first();
         $absen4xAktif = ($karyawan?->isStaffReguler() ?? false) && Policy::enabled('absen_4x_aktif', true);
+        $ccJamMasuk = Policy::time('cc_jam_masuk', '09:00');
+        $ccJamPulang = Policy::time('cc_jam_pulang', '17:00');
+        $staffJamMasuk = Policy::time('staff_jam_masuk', '08:00');
+        $staffJamPulang = Policy::time('staff_jam_pulang', '17:00');
+        $ccTargetMinggu = Policy::int('cc_target_hari_minggu', 4);
+
+        $now = now();
+        $sched = $karyawan ? $this->scheduledTimes($karyawan, $now) : ['masuk' => $staffJamMasuk, 'pulang' => $staffJamPulang, 'is_libur' => false, 'lintas_hari' => false, 'nama' => 'Default', 'source' => 'default'];
+        $windowMasuk = $this->evalRelativeWindow($sched['masuk'], 'absen_masuk_sebelum_menit', 'absen_masuk_setelah_menit', $now);
+        $windowPulang = $this->evalRelativeWindow($sched['pulang'], 'absen_pulang_sebelum_menit', 'absen_pulang_setelah_menit', $now);
 
         return view('mobile.presensi', compact(
             'karyawan',
@@ -140,7 +198,15 @@ class MobilePortalController extends Controller
             'sesiHariIni',
             'hariLiburHariIni',
             'cabang',
-            'absen4xAktif'
+            'absen4xAktif',
+            'ccJamMasuk',
+            'ccJamPulang',
+            'staffJamMasuk',
+            'staffJamPulang',
+            'ccTargetMinggu',
+            'sched',
+            'windowMasuk',
+            'windowPulang'
         ));
     }
 
@@ -166,20 +232,32 @@ class MobilePortalController extends Controller
         }
 
         $today = now()->toDateString();
-        $nowTime = now()->format('H:i:s');
+        $now = now();
+        $nowTime = $now->format('H:i:s');
         $existing = Presensi::where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->first();
+
+        $sched = $this->scheduledTimes($karyawan, $now);
+
+        if (!$existing) {
+            $winIn = $this->evalRelativeWindow($sched['masuk'], 'absen_masuk_sebelum_menit', 'absen_masuk_setelah_menit', $now);
+            if (!$winIn['allowed']) {
+                return back()->with('error', "Absen masuk hanya dibuka pukul {$winIn['label']} WIB.");
+            }
+        }
+
         $fotoPath = $this->saveBase64Selfie($request->input('foto_selfie'), $karyawan->nik . '-' . $today . '-' . ($existing ? 'out' : 'in'));
         $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
         $jarakMeter = $this->hitungJarakMeter($request->input('lokasi'), $cabang?->lokasi_cabang);
 
         if (!$existing) {
-            $jamBaku = $karyawan->isContentCreator() ? '09:00:00' : '08:00:00';
+            $jamBaku = $sched['masuk'] . ':00';
             $masuk = Carbon::parse($today . ' ' . $nowTime);
             $baku = Carbon::parse($today . ' ' . $jamBaku);
             $menitTelat = $masuk->greaterThan($baku) ? (int) $baku->diffInMinutes($masuk) : 0;
 
             Presensi::create([
                 'karyawan_id' => $karyawan->id,
+                'jam_kerja_id' => $sched['jam_kerja_id'] ?? null,
                 'tanggal' => $today,
                 'jam_masuk' => $nowTime,
                 'foto_masuk' => $fotoPath,
@@ -206,8 +284,21 @@ class MobilePortalController extends Controller
         }
 
         if (!$existing->jam_pulang) {
+            $winOut = $this->evalRelativeWindow($sched['pulang'], 'absen_pulang_sebelum_menit', 'absen_pulang_setelah_menit', $now);
+            if (!$winOut['allowed']) {
+                return back()->with('error', "Absen pulang hanya dibuka pukul {$winOut['label']} WIB.");
+            }
+
+            $batasPulangStr = $sched['pulang'] . ':00';
             $pulang = Carbon::parse($today . ' ' . $nowTime);
-            $batasPulang = Carbon::parse($today . ' 17:00:00');
+            $masukRef = Carbon::parse($today . ' ' . $sched['masuk'] . ':00');
+            $batasPulang = Carbon::parse($today . ' ' . $batasPulangStr);
+            if (!empty($sched['lintas_hari']) && $batasPulang->lessThanOrEqualTo($masukRef)) {
+                $batasPulang->addDay();
+                if ($pulang->lessThan($masukRef)) {
+                    $pulang->addDay();
+                }
+            }
             $menitLembur = $pulang->greaterThan($batasPulang) ? (int) $batasPulang->diffInMinutes($pulang) : 0;
             $isPulangCepatTanpaIzin = false;
 
@@ -216,6 +307,10 @@ class MobilePortalController extends Controller
                     ->where('status', 'disetujui')
                     ->whereDate('tanggal_mulai', '<=', $today)
                     ->whereDate('tanggal_selesai', '>=', $today)
+                    ->where(function ($q) {
+                        $q->where('jenis', 'IZIN-PULANG-CEPAT')
+                          ->orWhereHas('masterCuti', fn ($mc) => $mc->where('kategori', 'pulang_cepat'));
+                    })
                     ->exists();
                 $isPulangCepatTanpaIzin = !$adaIzin;
             }
@@ -341,6 +436,19 @@ class MobilePortalController extends Controller
         ]);
 
         $today = now()->toDateString();
+        $activeOther = HostLiveSession::with('shift')
+            ->where('karyawan_id', $karyawan->id)
+            ->whereDate('tanggal', $today)
+            ->whereNull('jam_checkout')
+            ->first();
+
+        if ($activeOther) {
+            return back()->with(
+                'error',
+                "Anda masih memiliki sesi aktif (Shift " . ($activeOther->shift->shift_ke ?? '-') . " · " . strtoupper($activeOther->platform) . "). Selesaikan absen pulang terlebih dahulu."
+            );
+        }
+
         $exists = HostLiveSession::where('karyawan_id', $karyawan->id)
             ->whereDate('tanggal', $today)
             ->where('platform', $data['platform'])
@@ -351,11 +459,25 @@ class MobilePortalController extends Controller
             return back()->with('error', 'Anda sudah melakukan check-in untuk shift dan platform ini hari ini.');
         }
 
+        $takenByOther = HostLiveSession::whereDate('tanggal', $today)
+            ->where('platform', $data['platform'])
+            ->where('host_shift_id', $data['host_shift_id'])
+            ->where('karyawan_id', '!=', $karyawan->id)
+            ->exists();
+
+        if ($takenByOther) {
+            return back()->with('error', 'Shift dan platform ini sudah diisi oleh host lain hari ini.');
+        }
+
         $shift = HostShift::findOrFail($data['host_shift_id']);
         $now = now();
         $window = $shift->checkinWindowState($now);
         if (!$window['allowed']) {
             return back()->with('error', $window['message']);
+        }
+
+        if ($err = $this->validateHostGpsAndSelfie($request, $karyawan)) {
+            return back()->with('error', $err);
         }
 
         $targetStart = Carbon::parse($today . ' ' . $shift->jam_mulai);
@@ -406,6 +528,18 @@ class MobilePortalController extends Controller
             'catatan' => ['nullable', 'string', 'max:200'],
         ]);
 
+        if ($err = $this->validateHostGpsAndSelfie($request, $karyawan)) {
+            return back()->with('error', $err);
+        }
+
+        if (
+            Policy::enabled('host_wajib_screenshot_aktif', false)
+            && ((int) ($data['qty_terjual'] ?? 0) > 0 || (int) ($data['tap_layar'] ?? 0) > 0)
+            && !$request->hasFile('screenshot')
+        ) {
+            return back()->with('error', 'Screenshot bukti live wajib diunggah saat mengisi Qty Terjual / Tap Layar.');
+        }
+
         $now = now();
         $checkin = $session->jam_checkin ?? $now;
         $durasi = isset($data['durasi_menit_aktual'])
@@ -449,6 +583,29 @@ class MobilePortalController extends Controller
             'success',
             "Mantap! Absen Pulang & laporan Shift {$shift->shift_ke} tersimpan. Estimasi upah: Rp " . number_format($upah, 0, ',', '.')
         );
+    }
+
+    private function validateHostGpsAndSelfie(Request $request, Karyawan $karyawan): ?string
+    {
+        if (Policy::enabled('host_wajib_selfie_aktif', false) && trim((string) $request->input('foto_selfie', '')) === '') {
+            return 'Foto selfie wajib diambil sebelum melakukan presensi.';
+        }
+
+        if (Policy::enabled('host_validasi_radius_aktif', true)) {
+            $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
+            if ($cabang && $cabang->lokasi_cabang) {
+                $lokasi = trim((string) $request->input('lokasi', ''));
+                if ($lokasi === '') {
+                    return 'Lokasi GPS tidak terdeteksi. Aktifkan GPS perangkat Anda.';
+                }
+                $jarak = $this->hitungJarakMeter($lokasi, $cabang->lokasi_cabang);
+                if ($jarak !== null && $jarak > (int) $cabang->radius_cabang) {
+                    return "Posisi Anda berada di luar radius cabang ({$jarak}m / maks {$cabang->radius_cabang}m).";
+                }
+            }
+        }
+
+        return null;
     }
 
     private function resolveTarifShift(int $karyawanId, HostShift $shift): int
@@ -561,7 +718,7 @@ class MobilePortalController extends Controller
             $bentrok = IzinPengajuan::with('karyawan')
                 ->where('status', 'disetujui')
                 ->where('karyawan_id', '!=', $karyawan->id)
-                ->whereHas('karyawan', fn ($q) => $q->where('divisi_id', $karyawan->divisi_id))
+                ->whereHas('karyawan', fn($q) => $q->where('divisi_id', $karyawan->divisi_id))
                 ->whereDate('tanggal_mulai', '<=', $data['tanggal_selesai'])
                 ->whereDate('tanggal_selesai', '>=', $data['tanggal_mulai'])
                 ->first();
