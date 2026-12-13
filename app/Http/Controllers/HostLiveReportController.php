@@ -10,6 +10,7 @@ use App\Models\KontenGaRecord;
 use App\Models\MasterPlatform;
 use App\Support\Money;
 use App\Support\Policy;
+use App\Support\VideoMetadataFetcher;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,7 +45,7 @@ class HostLiveReportController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $hostList = Karyawan::where('is_aktif', true)->orderBy('nama_lengkap')->get();
+        $hostList = Karyawan::with('jabatan')->where('is_aktif', true)->orderBy('nama_lengkap')->get();
         $hostFilterList = Karyawan::whereIn('kategori_kerja', Karyawan::hostLiveCodes())
             ->where('is_aktif', true)
             ->orderBy('nama_lengkap')
@@ -195,18 +196,43 @@ class HostLiveReportController extends Controller
         return back()->with('success', 'Laporan sesi live dihapus.');
     }
 
+    public function fetchKontenMeta(Request $request)
+    {
+        $data = $request->validate([
+            'url' => ['required', 'url', 'max:500'],
+        ]);
+
+        return response()->json(VideoMetadataFetcher::fetch($data['url']));
+    }
+
     public function storeKontenGa(Request $request)
     {
         Money::cleanRequest($request, ['nominal_satuan']);
         $data = $request->validate([
-            'karyawan_id' => ['required', 'exists:karyawan,id'],
+            'karyawan_id' => ['nullable', 'exists:karyawan,id'],
+            'karyawan_ids' => ['nullable', 'array', 'min:1'],
+            'karyawan_ids.*' => ['integer', 'exists:karyawan,id'],
             'tanggal' => ['required', 'date'],
             'jenis' => ['required', 'in:konten,bonus_fyp,tema_konten,tip_ga'],
             'jumlah' => ['required', 'integer', 'min:1'],
             'views' => ['nullable', 'integer', 'min:0'],
             'nominal_satuan' => ['nullable', 'integer', 'min:0'],
+            'judul' => ['nullable', 'string', 'max:250'],
             'judul_atau_link' => ['nullable', 'string', 'max:250'],
+            'link_konten' => ['nullable', 'url', 'max:500'],
+            'platform' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $targetIds = collect($data['karyawan_ids'] ?? [])
+            ->when(!empty($data['karyawan_id']), fn ($c) => $c->push($data['karyawan_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($targetIds->isEmpty()) {
+            return back()->withErrors(['karyawan_ids' => 'Pilih minimal 1 karyawan / tim yang terlibat.'])->withInput();
+        }
 
         $kompMap = AturanKompensasi::where('is_aktif', true)->get()->keyBy('kode');
         $defaultNominal = match ($data['jenis']) {
@@ -221,23 +247,65 @@ class HostLiveReportController extends Controller
             : $defaultNominal;
 
         $tgl = Carbon::parse($data['tanggal']);
+        $judul = $data['judul'] ?? $data['judul_atau_link'] ?? null;
+        $views = (int) ($data['views'] ?? 0);
 
-        KontenGaRecord::create([
-            'karyawan_id' => $data['karyawan_id'],
-            'tanggal' => $tgl->toDateString(),
-            'periode_bulan' => $tgl->format('Y-m'),
-            'jenis' => $data['jenis'],
-            'jumlah' => $data['jumlah'],
-            'views' => $data['views'] ?? 0,
-            'nominal_satuan' => $nominalSatuan,
-            'total_nominal' => $nominalSatuan * (int) $data['jumlah'],
-            'judul_atau_link' => $data['judul_atau_link'] ?? null,
-            'status' => 'disetujui',
-            'created_by' => Auth::id(),
-        ]);
+        // Hitung bonus tier FYP otomatis dari AturanKompensasi (FYP-1JT, FYP-100K, FYP-50K)
+        $fypBonus = 0;
+        $fypLabel = null;
+        if ($data['jenis'] === 'konten' && $views >= 50000) {
+            if ($views >= 1000000 && ($tier = $kompMap->get('FYP-1JT'))) {
+                $fypBonus = (int) $tier->nominal;
+                $fypLabel = $tier->nama;
+            } elseif ($views >= 100000 && ($tier = $kompMap->get('FYP-100K'))) {
+                $fypBonus = (int) $tier->nominal;
+                $fypLabel = $tier->nama;
+            } elseif ($tier = $kompMap->get('FYP-50K')) {
+                $fypBonus = (int) $tier->nominal;
+                $fypLabel = $tier->nama;
+            }
+        }
 
-        return redirect()->route('host-live.laporan.index', ['bulan' => $tgl->format('Y-m'), 'tab' => 'konten'])
-            ->with('success', 'Rekap konten/FYP/GA berhasil dicatat.');
+        foreach ($targetIds as $karId) {
+            KontenGaRecord::create([
+                'karyawan_id' => $karId,
+                'tanggal' => $tgl->toDateString(),
+                'periode_bulan' => $tgl->format('Y-m'),
+                'jenis' => $data['jenis'],
+                'jumlah' => $data['jumlah'],
+                'views' => $views,
+                'nominal_satuan' => $nominalSatuan,
+                'total_nominal' => $nominalSatuan * (int) $data['jumlah'],
+                'judul_atau_link' => $judul,
+                'link_konten' => $data['link_konten'] ?? null,
+                'platform' => $data['platform'] ?? null,
+                'status' => 'disetujui',
+                'created_by' => Auth::id(),
+            ]);
+
+            if ($fypBonus > 0) {
+                KontenGaRecord::create([
+                    'karyawan_id' => $karId,
+                    'tanggal' => $tgl->toDateString(),
+                    'periode_bulan' => $tgl->format('Y-m'),
+                    'jenis' => 'bonus_fyp',
+                    'jumlah' => $data['jumlah'],
+                    'views' => $views,
+                    'nominal_satuan' => $fypBonus,
+                    'total_nominal' => $fypBonus * (int) $data['jumlah'],
+                    'judul_atau_link' => ($fypLabel ? "[{$fypLabel}] " : '[Bonus FYP] ') . ($judul ?: '-'),
+                    'link_konten' => $data['link_konten'] ?? null,
+                    'platform' => $data['platform'] ?? null,
+                    'status' => 'disetujui',
+                    'created_by' => Auth::id(),
+                ]);
+            }
+        }
+
+        $teamCount = $targetIds->count();
+        $fypMsg = $fypBonus > 0 ? ' + Bonus FYP otomatis (Rp ' . number_format($fypBonus, 0, ',', '.') . '/org)' : '';
+        return redirect()->route('host-live.laporan.index', ['tab' => 'konten'])
+            ->with('success', "Rekap {$data['jenis']} berhasil dicatat untuk {$teamCount} anggota tim{$fypMsg}.");
     }
 
     public function destroyKontenGa(KontenGaRecord $record)

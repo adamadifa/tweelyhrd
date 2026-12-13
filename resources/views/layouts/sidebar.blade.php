@@ -103,7 +103,7 @@
             </span>
             <div class="space-y-0.5">
                 <a href="{{ route('dashboard') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ $isDashboardActive ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ $isDashboardActive ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="layout-grid" class="w-4 h-4 {{ $isDashboardActive ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Dashboard</span>
@@ -122,7 +122,7 @@
             <div x-data="{ open: {{ $isMasterOpen ? 'true' : 'false' }} }" class="space-y-0.5">
                 <button @click="open = !open"
                         type="button"
-                        :class="open ? 'bg-white/15 text-white font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'"
+                        :class="open ? 'bg-white/15 text-white font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold'"
                         class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 group cursor-pointer">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="database" class="w-4 h-4 text-white/70 group-hover:text-white"></i>
@@ -136,55 +136,55 @@
                      x-transition:enter-end="opacity-100 translate-y-0"
                      class="sidebar-tree-container space-y-0.5">
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('karyawan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('karyawan.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('karyawan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('karyawan.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Karyawan</span>
                             @if(request()->routeIs('karyawan.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('divisi.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('divisi.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('divisi.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('divisi.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Divisi</span>
                             @if(request()->routeIs('divisi.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('jabatan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('jabatan.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('jabatan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('jabatan.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Jabatan</span>
                             @if(request()->routeIs('jabatan.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('kategori-sop.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kategori-sop.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('kategori-sop.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kategori-sop.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Kategori Kerja</span>
                             @if(request()->routeIs('kategori-sop.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('cabang.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('cabang.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('cabang.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('cabang.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Cabang &amp; Lokasi</span>
                             @if(request()->routeIs('cabang.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('jam-kerja.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('jam-kerja.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('jam-kerja.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('jam-kerja.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Jam Kerja (Shift)</span>
                             @if(request()->routeIs('jam-kerja.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('host-shifts.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-shifts.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('host-shifts.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-shifts.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Shift &amp; Tarif Host Live</span>
                             @if(request()->routeIs('host-shifts.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('platforms.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('platforms.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('platforms.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('platforms.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Platform Live</span>
                             @if(request()->routeIs('platforms.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
                     </div>
                     <div class="sidebar-tree-branch">
-                        <a href="{{ route('kalender.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kalender.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                        <a href="{{ route('kalender.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kalender.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                             <span>Kalender &amp; Hari Larangan</span>
                             @if(request()->routeIs('kalender.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                         </a>
@@ -203,7 +203,7 @@
             <div class="space-y-0.5">
                 @can('operasional.presensi')
                 <a href="{{ route('presensi.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('presensi.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('presensi.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="fingerprint" class="w-4 h-4 {{ request()->routeIs('presensi.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Absensi Kantor &amp; CC</span>
@@ -212,7 +212,7 @@
                 @endcan
                 @can('operasional.jadwal_kerja')
                 <a href="{{ route('jadwal-kerja.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('jadwal-kerja.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('jadwal-kerja.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="calendar-range" class="w-4 h-4 {{ request()->routeIs('jadwal-kerja.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Jadwal Kerja Karyawan</span>
@@ -224,7 +224,7 @@
                 <div x-data="{ open: {{ $isHostOpen ? 'true' : 'false' }} }" class="space-y-0.5">
                     <button @click="open = !open"
                             type="button"
-                            :class="open ? 'bg-white/15 text-white font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'"
+                            :class="open ? 'bg-white/15 text-white font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold'"
                             class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 group cursor-pointer">
                         <div class="flex items-center gap-2.5">
                             <i data-lucide="radio" class="w-4 h-4 text-white/70 group-hover:text-white"></i>
@@ -238,19 +238,19 @@
                          x-transition:enter-end="opacity-100 translate-y-0"
                          class="sidebar-tree-container space-y-0.5">
                         <div class="sidebar-tree-branch">
-                            <a href="{{ route('host-live.jadwal') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.jadwal') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <a href="{{ route('host-live.jadwal') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.jadwal') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                 <span>Jadwal 6 Shift</span>
                                 @if(request()->routeIs('host-live.jadwal'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                             </a>
                         </div>
                         <div class="sidebar-tree-branch">
-                            <a href="{{ route('host-live.sesi') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.sesi') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <a href="{{ route('host-live.sesi') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.sesi') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                 <span>Sesi &amp; Upah Live</span>
                                 @if(request()->routeIs('host-live.sesi'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                             </a>
                         </div>
                         <div class="sidebar-tree-branch">
-                            <a href="{{ route('host-live.laporan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.laporan.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <a href="{{ route('host-live.laporan.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('host-live.laporan.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                 <span>Laporan Penjualan &amp; Tap</span>
                                 @if(request()->routeIs('host-live.laporan.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
                             </a>
@@ -261,7 +261,7 @@
 
                 @can('operasional.izin')
                 <a href="{{ route('izin.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('izin.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('izin.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="calendar-off" class="w-4 h-4 {{ request()->routeIs('izin.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Izin, Sakit &amp; Cuti</span>
@@ -281,7 +281,7 @@
             <div class="space-y-0.5">
                 @can('operasional.poin')
                 <a href="{{ route('poin.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('poin.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('poin.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="alert-triangle" class="w-4 h-4 {{ request()->routeIs('poin.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Poin &amp; Denda</span>
@@ -290,7 +290,7 @@
                 @endcan
 
                 <a href="{{ route('pinjaman.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('pinjaman.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('pinjaman.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="wallet" class="w-4 h-4 {{ request()->routeIs('pinjaman.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Pinjaman / Kasbon</span>
@@ -300,7 +300,7 @@
                 <div x-data="{ open: {{ request()->routeIs('kpi.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                     <button @click="open = !open"
                             type="button"
-                            :class="open ? 'bg-white/15 text-white font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'"
+                            :class="open ? 'bg-white/15 text-white font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold'"
                             class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 group cursor-pointer">
                         <div class="flex items-center gap-2.5">
                             <i data-lucide="bar-chart-3" class="w-4 h-4 text-white/70 group-hover:text-white"></i>
@@ -314,12 +314,12 @@
                          x-transition:enter-end="opacity-100 translate-y-0"
                          class="sidebar-tree-container space-y-0.5">
                         <div class="sidebar-tree-branch">
-                            <a href="{{ route('kpi.templates.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kpi.templates.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <a href="{{ route('kpi.templates.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kpi.templates.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                 <span>Template 20 Jabatan</span>
                             </a>
                         </div>
                         <div class="sidebar-tree-branch">
-                            <a href="{{ route('kpi.penilaian.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kpi.penilaian.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                            <a href="{{ route('kpi.penilaian.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('kpi.penilaian.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                 <span>Penilaian Bulanan</span>
                             </a>
                         </div>
@@ -327,7 +327,7 @@
                 </div>
 
                 <a href="{{ route('payroll.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('payroll.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('payroll.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4 {{ request()->routeIs('payroll.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Payroll &amp; Slip Gaji</span>
@@ -346,7 +346,7 @@
             <div class="space-y-0.5">
                 @can('laporan.presensi_reguler')
                 <a href="{{ route('laporan.presensi') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi') || request()->routeIs('laporan.presensi.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi') || request()->routeIs('laporan.presensi.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="clipboard-list" class="w-4 h-4 {{ request()->routeIs('laporan.presensi') || request()->routeIs('laporan.presensi.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Presensi Staff &amp; CC</span>
@@ -355,7 +355,7 @@
                 @endcan
                 @can('laporan.presensi_host')
                 <a href="{{ route('laporan.presensi-host') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi-host*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('laporan.presensi-host*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="file-bar-chart" class="w-4 h-4 {{ request()->routeIs('laporan.presensi-host*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Presensi Host Live</span>
@@ -375,7 +375,7 @@
             <div class="space-y-0.5">
                 @can('pengaturan.perusahaan')
                 <a href="{{ route('pengaturan.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('pengaturan.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('pengaturan.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="settings" class="w-4 h-4 {{ request()->routeIs('pengaturan.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Pengaturan Perusahaan</span>
@@ -384,7 +384,7 @@
                 @endcan
                 @can('pengaturan.aturan')
                 <a href="{{ route('aturan.index') }}"
-                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('aturan.*') ? 'bg-white/20 text-white font-semibold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium' }} group">
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('aturan.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="sliders-horizontal" class="w-4 h-4 {{ request()->routeIs('aturan.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Aturan Dinamis (SOP)</span>
@@ -395,7 +395,7 @@
                     <div x-data="{ open: {{ request()->routeIs('users.*', 'roles.*', 'permissions.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button @click="open = !open"
                                 type="button"
-                                :class="open ? 'bg-white/15 text-white font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white font-medium'"
+                                :class="open ? 'bg-white/15 text-white font-bold' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold'"
                                 class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 group cursor-pointer">
                             <div class="flex items-center gap-2.5">
                                 <i data-lucide="shield-check" class="w-4 h-4 text-white/70 group-hover:text-white"></i>
@@ -410,21 +410,21 @@
                              class="sidebar-tree-container space-y-0.5">
                             @can('users.view')
                                 <div class="sidebar-tree-branch">
-                                    <a href="{{ route('users.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('users.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                                    <a href="{{ route('users.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('users.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                         <span>Users</span>
                                     </a>
                                 </div>
                             @endcan
                             @can('roles.view')
                                 <div class="sidebar-tree-branch">
-                                    <a href="{{ route('roles.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('roles.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                                    <a href="{{ route('roles.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('roles.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                         <span>Data Role</span>
                                     </a>
                                 </div>
                             @endcan
                             @can('permissions.manage')
                                 <div class="sidebar-tree-branch">
-                                    <a href="{{ route('permissions.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('permissions.*') ? 'bg-white/20 text-white font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10 font-medium' }}">
+                                    <a href="{{ route('permissions.index') }}" class="w-full flex items-center justify-between px-2.5 py-1 text-xs rounded-lg transition duration-150 {{ request()->routeIs('permissions.*') ? 'bg-white/20 text-white font-bold' : 'text-white/75 hover:text-white hover:bg-white/10 font-semibold' }}">
                                         <span>Master Permission</span>
                                     </a>
                                 </div>

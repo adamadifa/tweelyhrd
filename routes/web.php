@@ -229,6 +229,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/operasional/host-live/laporan/{report}/cancel', [HostLiveReportController::class, 'cancelReport'])->name('host-live.laporan.cancel');
         Route::delete('/operasional/host-live/laporan/{report}', [HostLiveReportController::class, 'destroyReport'])->name('host-live.laporan.destroy');
         Route::post('/operasional/host-live/konten', [HostLiveReportController::class, 'storeKontenGa'])->name('host-live.konten.store');
+        Route::post('/operasional/host-live/konten/fetch-meta', [HostLiveReportController::class, 'fetchKontenMeta'])->name('host-live.konten.fetch-meta');
         Route::delete('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'destroyKontenGa'])->name('host-live.konten.destroy');
     });
 
