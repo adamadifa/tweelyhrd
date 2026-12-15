@@ -260,12 +260,18 @@
                 @endcan
 
                 @can('operasional.izin')
+                @php $pendingIzinSidebarCount = \App\Models\IzinPengajuan::where('status', 'pending')->count(); @endphp
                 <a href="{{ route('izin.index') }}"
                    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('izin.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
                     <div class="flex items-center gap-2.5">
                         <i data-lucide="calendar-off" class="w-4 h-4 {{ request()->routeIs('izin.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
                         <span>Izin, Sakit &amp; Cuti</span>
                     </div>
+                    @if($pendingIzinSidebarCount > 0)
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono-num font-extrabold bg-amber-400 text-slate-950 shadow-2xs">
+                            {{ $pendingIzinSidebarCount }}
+                        </span>
+                    @endif
                 </a>
                 @endcan
             </div>

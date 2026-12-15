@@ -229,7 +229,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/operasional/host-live/laporan/{report}/cancel', [HostLiveReportController::class, 'cancelReport'])->name('host-live.laporan.cancel');
         Route::delete('/operasional/host-live/laporan/{report}', [HostLiveReportController::class, 'destroyReport'])->name('host-live.laporan.destroy');
         Route::post('/operasional/host-live/konten', [HostLiveReportController::class, 'storeKontenGa'])->name('host-live.konten.store');
+        Route::put('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'updateKontenGa'])->name('host-live.konten.update');
         Route::post('/operasional/host-live/konten/fetch-meta', [HostLiveReportController::class, 'fetchKontenMeta'])->name('host-live.konten.fetch-meta');
+        Route::post('/operasional/host-live/konten/sync-fyp', [HostLiveReportController::class, 'syncFypByLinks'])->name('host-live.konten.sync-fyp');
+        Route::post('/operasional/host-live/konten/fyp-tiers', [HostLiveReportController::class, 'saveFypTiers'])->name('host-live.konten.fyp-tiers.save');
         Route::delete('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'destroyKontenGa'])->name('host-live.konten.destroy');
     });
 
@@ -247,7 +250,13 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:operasional.pinjaman')->group(function () {
         Route::get('/operasional/pinjaman', [PinjamanController::class, 'index'])->name('pinjaman.index');
         Route::post('/operasional/pinjaman', [PinjamanController::class, 'store'])->name('pinjaman.store');
+        Route::post('/operasional/pinjaman/generate-potong-gaji', [PinjamanController::class, 'generatePotongGaji'])->name('pinjaman.generate-potong-gaji');
+        Route::get('/operasional/pinjaman/{pinjaman}', [PinjamanController::class, 'show'])->name('pinjaman.show');
+        Route::put('/operasional/pinjaman/{pinjaman}/jadwal-cicilan', [PinjamanController::class, 'updateJadwalCicilan'])->name('pinjaman.jadwal.update');
+        Route::post('/operasional/pinjaman/cicilan/{cicilan}/lunas', [PinjamanController::class, 'tandaiLunas'])->name('pinjaman.cicilan.lunas');
+        Route::post('/operasional/pinjaman/cicilan/{cicilan}/batal-lunas', [PinjamanController::class, 'batalLunas'])->name('pinjaman.cicilan.batal-lunas');
         Route::post('/operasional/pinjaman/{pinjaman}/cicilan', [PinjamanController::class, 'bayarCicilan'])->name('pinjaman.cicilan');
+        Route::delete('/operasional/pinjaman/pembayaran/{pembayaran}', [PinjamanController::class, 'destroyPembayaran'])->name('pinjaman.pembayaran.destroy');
         Route::delete('/operasional/pinjaman/{pinjaman}', [PinjamanController::class, 'destroy'])->name('pinjaman.destroy');
     });
 
@@ -291,6 +300,7 @@ Route::middleware('auth')->group(function () {
     // Fase 3B: KPI Engine Dinamis (20 Jabatan)
     Route::middleware('permission:kpi.template')->group(function () {
         Route::get('/kpi/templates', [KpiController::class, 'templates'])->name('kpi.templates.index');
+        Route::get('/kpi/templates/{template}', [KpiController::class, 'showTemplate'])->name('kpi.templates.show');
         Route::post('/kpi/templates/items', [KpiController::class, 'storeItem'])->name('kpi.items.store');
         Route::put('/kpi/templates/items/{item}', [KpiController::class, 'updateItem'])->name('kpi.items.update');
         Route::post('/kpi/templates/items/{item}/toggle', [KpiController::class, 'toggleItem'])->name('kpi.items.toggle');

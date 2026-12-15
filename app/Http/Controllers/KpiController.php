@@ -33,6 +33,13 @@ class KpiController extends Controller
         return view('kpi.templates', compact('templates'));
     }
 
+    public function showTemplate(KpiTemplate $template)
+    {
+        $template->load(['jabatan', 'items' => fn ($q) => $q->orderBy('id')]);
+
+        return view('kpi.template-detail', compact('template'));
+    }
+
     public function storeItem(Request $request)
     {
         $data = $request->validate([

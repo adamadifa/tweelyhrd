@@ -30,6 +30,16 @@
                 <span class="font-bold text-slate-800">Laporan &amp; Bonus</span>
             </nav>
             <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAturFyp"
+                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-amber-600"></i>
+                    <span>Atur Tier FYP</span>
+                </button>
+                <button type="button" data-bs-toggle="modal" data-bs-target="#modalSyncFyp"
+                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Generate FYP (By Link)</span>
+                </button>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#modalAddKonten"
                         class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
@@ -354,7 +364,23 @@
                         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Bonus</span>
                         <span class="text-sm font-black font-mono-num text-emerald-700">Rp {{ number_format($kr->total_nominal, 0, ',', '.') }}</span>
                     </div>
-                    <div class="lg:col-span-1 pt-2.5 lg:pt-0 lg:pl-4 flex items-center justify-end">
+                    <div class="lg:col-span-1 pt-2.5 lg:pt-0 lg:pl-4 flex items-center justify-end gap-1.5">
+                        <button type="button"
+                                class="btnEditKonten w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 flex items-center justify-center cursor-pointer"
+                                title="Edit"
+                                data-id="{{ $kr->id }}"
+                                data-karyawan="{{ $kr->karyawan_id }}"
+                                data-tanggal="{{ $kr->tanggal->format('Y-m-d') }}"
+                                data-jenis="{{ $kr->jenis }}"
+                                data-jumlah="{{ $kr->jumlah }}"
+                                data-views="{{ $kr->views }}"
+                                data-nominal="{{ $kr->nominal_satuan }}"
+                                data-judul="{{ $kr->judul_atau_link ?? '' }}"
+                                data-link="{{ $kr->link_konten ?? '' }}"
+                                data-platform="{{ $kr->platform ?? '' }}"
+                                data-status="{{ $kr->status }}">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
                         <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')
                             <button type="submit" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                         </form>
@@ -409,7 +435,25 @@
                                 @endif
                             </td>
                             <td class="py-1.5 px-3 text-center">
-                                <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')<button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button></form>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button"
+                                            class="btnEditKonten w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
+                                            title="Edit"
+                                            data-id="{{ $kr->id }}"
+                                            data-karyawan="{{ $kr->karyawan_id }}"
+                                            data-tanggal="{{ $kr->tanggal->format('Y-m-d') }}"
+                                            data-jenis="{{ $kr->jenis }}"
+                                            data-jumlah="{{ $kr->jumlah }}"
+                                            data-views="{{ $kr->views }}"
+                                            data-nominal="{{ $kr->nominal_satuan }}"
+                                            data-judul="{{ $kr->judul_atau_link ?? '' }}"
+                                            data-link="{{ $kr->link_konten ?? '' }}"
+                                            data-platform="{{ $kr->platform ?? '' }}"
+                                            data-status="{{ $kr->status }}">
+                                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                                    </button>
+                                    <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')<button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3 h-3"></i></button></form>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -584,6 +628,248 @@
     </div>
 </div>
 
+<!-- MODAL EDIT KONTEN / FYP / TIP GA -->
+<div class="modal fade" id="modalEditKonten" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Edit Catatan Konten / FYP / Tip GA</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Perbarui karyawan, tanggal, views, link, atau nominal bonus</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form id="formEditKonten" action="" method="POST" class="space-y-3 v2-validate" novalidate>
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="platform" id="ek_platform" value="">
+
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Konten</label>
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="link" class="w-3.5 h-3.5"></i></div>
+                                <input type="url" name="link_konten" id="ek_link" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="https://www.tiktok.com/@.../video/...">
+                            </div>
+                            <button type="button" id="btnFetchEditKontenMeta"
+                                    class="h-[36px] px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
+                                <span id="btnFetchEditMetaLabel">Ambil Info</span>
+                            </button>
+                        </div>
+                        <p id="ek_meta_status" class="hidden text-[11px] mt-1 mb-0"></p>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Keterangan</label>
+                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="file-text" class="w-3.5 h-3.5"></i></div>
+                        <input type="text" name="judul" id="ek_judul" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Karyawan <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
+                            <select name="karyawan_id" id="ek_karyawan" required class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                @foreach($hostList as $h)<option value="{{ $h->id }}">{{ $h->nama_lengkap }}</option>@endforeach
+                            </select></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="tanggal" id="ek_tanggal" required class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tag" class="w-3.5 h-3.5"></i></div>
+                            <select name="jenis" id="ek_jenis" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <option value="konten">Konten</option>
+                                <option value="bonus_fyp">Bonus FYP</option>
+                                <option value="tema_konten">Tema Konten</option>
+                                <option value="tip_ga">Tip Giveaway</option>
+                            </select></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Status <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></div>
+                            <select name="status" id="ek_status" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <option value="disetujui">Disetujui</option>
+                                <option value="pending">Pending</option>
+                                <option value="ditolak">Ditolak</option>
+                            </select></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jumlah <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
+                            <input type="number" name="jumlah" id="ek_jumlah" min="1" required class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Views</label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="eye" class="w-3.5 h-3.5"></i></div>
+                            <input type="number" name="views" id="ek_views" min="0" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nominal Satuan <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="banknote" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="nominal_satuan" id="ek_nominal" required class="money w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Perubahan</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ATUR TIER MINIMAL VIEWS & BONUS FYP -->
+<div class="modal fade" id="modalAturFyp" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 680px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white bg-amber-600">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Pengaturan Tier Minimal Views &amp; Bonus FYP</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Atur batas minimal views dan nominal bonus tiap tingkatan FYP secara dinamis</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form action="{{ route('host-live.konten.fyp-tiers.save') }}" method="POST" class="space-y-4">
+                    @csrf
+                    <div class="rounded-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                                    <th class="py-2 px-3">Nama Tier</th>
+                                    <th class="py-2 px-3 w-36">Min. Views</th>
+                                    <th class="py-2 px-3 w-40">Nominal Bonus (Rp)</th>
+                                    <th class="py-2 px-3 text-center w-20">Aktif</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-xs">
+                                @foreach($fypTiers as $tier)
+                                <tr>
+                                    <td class="py-2 px-3">
+                                        <input type="text" name="tiers[{{ $tier->id }}][nama_aturan]" value="{{ $tier->nama_aturan }}" required
+                                               class="w-full h-[34px] px-2.5 text-xs font-semibold rounded-lg border border-slate-200">
+                                    </td>
+                                    <td class="py-2 px-3">
+                                        <input type="number" name="tiers[{{ $tier->id }}][min_views]" value="{{ $tier->min_views }}" min="1" required
+                                               class="w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200">
+                                    </td>
+                                    <td class="py-2 px-3">
+                                        <input type="text" name="tiers[{{ $tier->id }}][nominal]" value="{{ $tier->nominal }}" required
+                                               class="money w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200">
+                                    </td>
+                                    <td class="py-2 px-3 text-center">
+                                        <input type="checkbox" name="tiers[{{ $tier->id }}][is_aktif]" value="1" @checked($tier->is_aktif)
+                                               class="w-4 h-4 rounded border-slate-300 text-pink-600 focus:ring-pink-500 cursor-pointer">
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+                        <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
+                            <span>Tambah Tier FYP Baru <span class="text-slate-400 font-normal">(Opsional)</span></span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" name="new_nama_aturan" placeholder="Nama Tier (mis. FYP > 250K)"
+                                   class="h-[34px] px-2.5 text-xs rounded-lg border border-slate-200 bg-white">
+                            <input type="number" name="new_min_views" min="1" placeholder="Min. Views (mis. 250000)"
+                                   class="h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
+                            <input type="text" name="new_nominal" placeholder="Nominal Bonus (Rp)"
+                                   class="money h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};">
+                            <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tier FYP</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL GENERATE BONUS FYP BY LINK -->
+<div class="modal fade" id="modalSyncFyp" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white bg-emerald-600">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Generate Bonus FYP By Link</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Cek views terbaru semua link konten &amp; bayar selisih tier FYP</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form action="{{ route('host-live.konten.sync-fyp') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                    @csrf
+                    <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-[11px] text-slate-600">
+                        Sistem akan memeriksa link konten pada rentang tanggal upload di bawah, memperbarui views via scraper, lalu menghitung selisih tier FYP (<strong>≥50K</strong>, <strong>≥100K</strong>, <strong>≥1JT</strong>) tanpa dobel bayar.
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Upload Dari <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="tanggal_dari" value="{{ $tanggalDari }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Upload Sampai <span class="text-rose-500">*</span></label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                            <input type="text" name="tanggal_sampai" value="{{ $tanggalSampai }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Catat Bonus FYP ke Tanggal / Periode</label>
+                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i></div>
+                        <input type="text" name="tanggal_bonus" value="{{ $tanggalSampai }}" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                        <p class="text-[10.5px] text-slate-400 mt-1 mb-0">Contoh: jika cek ulang video November pada bulan Desember, isi tanggal Desember agar bonus masuk payroll Desember.</p>
+                    </div>
+                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Cek Views &amp; Generate FYP</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL PREVIEW BUKTI SCREENSHOT -->
 <div class="modal fade" id="modalBuktiLive" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
@@ -650,17 +936,14 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAddReport'), { backdrop: 'static', keyboard: false }).show();
     });
 
-    $('#btnFetchKontenMeta').on('click', async function () {
-        const url = ($('#kontenLinkInput').val() || '').trim();
-        const statusEl = $('#kontenMetaStatus');
+    async function fetchVideoMetaToFields(url, { statusEl, btn, labelEl, judulEl, viewsEl, platformEl }) {
+        url = (url || '').trim();
         if (!url) {
             statusEl.removeClass('hidden text-emerald-600 text-amber-600').addClass('text-rose-600').text('Masukkan URL video terlebih dahulu.');
             return;
         }
-        const btn = $(this);
-        const label = $('#btnFetchMetaLabel');
         btn.prop('disabled', true);
-        label.text('Mengambil...');
+        labelEl.text('Mengambil...');
         statusEl.removeClass('hidden text-emerald-600 text-rose-600').addClass('text-slate-500').text('Mengambil metadata video dari link...');
 
         try {
@@ -676,12 +959,12 @@
             const json = await res.json();
             if (!res.ok || !json.ok) {
                 statusEl.removeClass('text-slate-500 text-emerald-600').addClass('text-amber-600').text(json.error || 'Metadata tidak terbaca otomatis, silakan isi judul & views manual.');
-                if (json.platform) $('#kontenPlatformInput').val(json.platform);
+                if (json.platform) platformEl.val(json.platform);
                 return;
             }
-            if (json.title) $('#kontenJudulInput').val(json.title);
-            if (json.views && Number(json.views) > 0) $('#kontenViewsInput').val(json.views);
-            if (json.platform) $('#kontenPlatformInput').val(json.platform);
+            if (json.title) judulEl.val(json.title);
+            if (json.views && Number(json.views) > 0) viewsEl.val(json.views);
+            if (json.platform) platformEl.val(json.platform);
 
             const infoParts = [];
             if (json.platform) infoParts.push(json.platform.toUpperCase());
@@ -698,8 +981,50 @@
             statusEl.removeClass('text-slate-500 text-emerald-600').addClass('text-rose-600').text('Gagal menghubungi server: ' + err.message);
         } finally {
             btn.prop('disabled', false);
-            label.text('Ambil Info');
+            labelEl.text('Ambil Info');
         }
+    }
+
+    $('#btnFetchKontenMeta').on('click', function () {
+        fetchVideoMetaToFields($('#kontenLinkInput').val(), {
+            statusEl: $('#kontenMetaStatus'),
+            btn: $(this),
+            labelEl: $('#btnFetchMetaLabel'),
+            judulEl: $('#kontenJudulInput'),
+            viewsEl: $('#kontenViewsInput'),
+            platformEl: $('#kontenPlatformInput'),
+        });
+    });
+
+    $('#btnFetchEditKontenMeta').on('click', function () {
+        fetchVideoMetaToFields($('#ek_link').val(), {
+            statusEl: $('#ek_meta_status'),
+            btn: $(this),
+            labelEl: $('#btnFetchEditMetaLabel'),
+            judulEl: $('#ek_judul'),
+            viewsEl: $('#ek_views'),
+            platformEl: $('#ek_platform'),
+        });
+    });
+
+    $(document).on('click', '.btnEditKonten', function () {
+        const d = $(this).data();
+        $('#formEditKonten').attr('action', '/operasional/host-live/konten/' + d.id);
+        $('#ek_karyawan').val(d.karyawan).trigger('change');
+        const ekTgl = document.getElementById('ek_tanggal');
+        if (ekTgl?._flatpickr) ekTgl._flatpickr.setDate(d.tanggal, true);
+        else $('#ek_tanggal').val(d.tanggal);
+        $('#ek_jenis').val(d.jenis).trigger('change');
+        $('#ek_status').val(d.status).trigger('change');
+        $('#ek_jumlah').val(d.jumlah);
+        $('#ek_views').val(d.views);
+        $('#ek_nominal').val(d.nominal).trigger('input');
+        $('#ek_judul').val(d.judul || '');
+        $('#ek_link').val(d.link || '');
+        $('#ek_platform').val(d.platform || '');
+        $('#ek_meta_status').addClass('hidden').text('');
+        window.TweelyForm?.clearAll('#formEditKonten');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditKonten'), { backdrop: 'static', keyboard: false }).show();
     });
 </script>
 @endpush

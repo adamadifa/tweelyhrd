@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Process;
 
 class VideoMetadataFetcher
 {
-    public static function fetch(string $url): array
+    public static function fetch(string $url, bool $fresh = false): array
     {
         $url = trim($url);
         if (!filter_var($url, FILTER_VALIDATE_URL)) {
@@ -28,7 +28,7 @@ class VideoMetadataFetcher
         }
 
         $cacheKey = 'video_meta_' . md5($url);
-        if ($cached = Cache::get($cacheKey)) {
+        if (!$fresh && ($cached = Cache::get($cacheKey))) {
             return $cached;
         }
 

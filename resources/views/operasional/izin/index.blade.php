@@ -76,11 +76,57 @@
         </div>
     </div>
 
+    <!-- 2B. TAB MENU KATEGORI AJUAN -->
+    @php
+        $izinTabs = [
+            'semua' => ['label' => 'Semua Ajuan', 'icon' => 'layers'],
+            'izin' => ['label' => 'Izin', 'icon' => 'file-text'],
+            'sakit' => ['label' => 'Sakit', 'icon' => 'heart-pulse'],
+            'cuti' => ['label' => 'Cuti', 'icon' => 'palmtree'],
+            'pulang_cepat' => ['label' => 'Pulang Cepat', 'icon' => 'log-out'],
+        ];
+    @endphp
+    <div class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+        @foreach($izinTabs as $tKey => $tMeta)
+            @php $isActiveTab = ($tab ?? 'semua') === $tKey; @endphp
+            <a href="{{ route('izin.index', array_filter(['tab' => $tKey === 'semua' ? null : $tKey, 'status' => $status, 'karyawan_id' => $karyawanId, 'divisi_id' => $divisiId])) }}"
+               class="inline-flex items-center gap-1.5 h-[32px] px-3.5 rounded-lg text-xs transition {{ $isActiveTab ? 'text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-semibold' }}"
+               @if($isActiveTab) style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});" @endif>
+                <i data-lucide="{{ $tMeta['icon'] }}" class="w-3.5 h-3.5"></i>
+                <span>{{ $tMeta['label'] }}</span>
+                @if(($tabCounts[$tKey] ?? 0) > 0)
+                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono-num font-extrabold bg-amber-400 text-slate-950 shadow-2xs">
+                        {{ $tabCounts[$tKey] }}
+                    </span>
+                @endif
+            </a>
+        @endforeach
+    </div>
+
     <!-- 3. FILTER TOOLBAR + VIEW SWITCHER -->
     <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs space-y-2.5">
         <form action="{{ route('izin.index') }}" method="GET" class="w-full">
+            <input type="hidden" name="tab" value="{{ $tab ?? 'semua' }}">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-center">
-                <div class="lg:col-span-10 relative">
+                <div class="lg:col-span-4 relative">
+                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
+                    <select name="karyawan_id" class="select2 w-full h-[34px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        <option value="">Semua Karyawan</option>
+                        @foreach($karyawanList as $k)
+                            <option value="{{ $k->id }}" @selected((string)$karyawanId === (string)$k->id)>{{ $k->nama_lengkap }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="lg:col-span-3 relative">
+                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="building-2" class="w-3.5 h-3.5"></i></div>
+                    <select name="divisi_id" class="select2 w-full h-[34px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                        <option value="">Semua Divisi</option>
+                        @foreach($divisiList as $dv)
+                            <option value="{{ $dv->id }}" @selected((string)$divisiId === (string)$dv->id)>{{ $dv->nama_divisi }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="lg:col-span-3 relative">
                     <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="filter" class="w-3.5 h-3.5"></i></div>
                     <select name="status" class="select2 w-full h-[34px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
                         <option value="">Semua Status</option>
@@ -93,8 +139,8 @@
                     <button type="submit" class="flex-1 h-[34px] px-4 text-white font-bold text-xs rounded-lg shadow-xs hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};">
                         <i data-lucide="search" class="w-3.5 h-3.5"></i><span>Filter</span>
                     </button>
-                    @if($status)
-                        <a href="{{ route('izin.index') }}" class="h-[34px] w-[34px] shrink-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center" title="Reset Filter">
+                    @if($status || $karyawanId || $divisiId)
+                        <a href="{{ route('izin.index', array_filter(['tab' => ($tab ?? 'semua') === 'semua' ? null : $tab])) }}" class="h-[34px] w-[34px] shrink-0 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center" title="Reset Filter">
                             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                         </a>
                     @endif
@@ -123,9 +169,14 @@
             <div class="bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 shadow-2xs hover:shadow-sm hover:border-slate-300/90 transition-all duration-150">
                 <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
                     <div class="lg:col-span-4 pb-2.5 lg:pb-0 lg:pr-4 flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border border-slate-200/80 bg-slate-50" style="color: {{ $themeColor1 }};">
-                            {{ $initials ?: 'I' }}
-                        </div>
+                        @if($i->karyawan?->foto)
+                            <img src="{{ asset('storage/' . $i->karyawan->foto) }}" alt="{{ $nama }}"
+                                 class="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs">
+                        @else
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border border-slate-200/80 bg-slate-50 shadow-2xs" style="color: {{ $themeColor1 }};">
+                                {{ $initials ?: 'I' }}
+                            </div>
+                        @endif
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <h3 class="text-[13px] font-bold text-slate-900 truncate mb-0">{{ $nama }}</h3>
@@ -161,7 +212,7 @@
                                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70 text-[10px] font-bold">&lt; H-1</span>
                             @endif
                             @if(!$i->peringatan_sop)
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">Aman SOP</span>
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold">Sesuai SOP</span>
                             @endif
                         </div>
                         @if($i->peringatan_sop)
@@ -175,8 +226,27 @@
                         </span>
                         <div class="flex items-center gap-1">
                             @if($i->status === 'pending')
-                                <form action="{{ route('izin.approve', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200/60 flex items-center justify-center cursor-pointer" title="Setujui"><i data-lucide="check" class="w-3.5 h-3.5"></i></button></form>
-                                <form action="{{ route('izin.reject', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 flex items-center justify-center cursor-pointer" title="Tolak"><i data-lucide="x" class="w-3.5 h-3.5"></i></button></form>
+                                <button type="button"
+                                        class="btnDetailIzin inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-white text-[11px] font-bold shadow-2xs hover:opacity-90 cursor-pointer transition"
+                                        style="background-color: {{ $themeColor1 }};"
+                                        title="Lihat Detail &amp; Approval"
+                                        data-id="{{ $i->id }}"
+                                        data-karyawan="{{ $i->karyawan->nama_lengkap ?? '-' }}"
+                                        data-foto="{{ $i->karyawan?->foto ? asset('storage/' . $i->karyawan->foto) : '' }}"
+                                        data-initials="{{ collect(explode(' ', trim($i->karyawan->nama_lengkap ?? 'K')))->filter()->take(2)->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'K' }}"
+                                        data-divisi="{{ $i->karyawan->divisi->nama_divisi ?? ($i->karyawan->divisi->kode_divisi ?? '-') }}"
+                                        data-jenis="{{ $i->masterCuti->nama_cuti ?? str_replace('_', ' ', ucfirst($i->jenis)) }}"
+                                        data-kode="{{ $i->masterCuti->kode_cuti ?? $i->jenis }}"
+                                        data-periode="{{ $i->tanggal_mulai->format('d/m/Y') }} – {{ $i->tanggal_selesai->format('d/m/Y') }}"
+                                        data-durasi="{{ $i->durasi_tipe === 'setengah_hari' ? '½ Hari Kerja' : '1 Hari Penuh' }}"
+                                        data-surat="{{ $i->ada_surat_dokter ? 'Ada Surat Dokter' : 'Tanpa Surat Dokter' }}"
+                                        data-sop="{{ $i->peringatan_sop ?: 'Sesuai SOP' }}"
+                                        data-sop-aman="{{ $i->peringatan_sop ? '0' : '1' }}"
+                                        data-alasan="{{ $i->alasan ?: '-' }}"
+                                        data-approve-url="{{ route('izin.approve', $i) }}"
+                                        data-reject-url="{{ route('izin.reject', $i) }}">
+                                    <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i><span>Approve</span>
+                                </button>
                             @else
                                 <form action="{{ route('izin.cancel', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200/80 flex items-center justify-center cursor-pointer" title="Batalkan Persetujuan"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button></form>
                             @endif
@@ -222,7 +292,26 @@
                 <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse($izin as $i)
                         <tr class="hover:bg-slate-50/80">
-                            <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $i->karyawan->nama_lengkap ?? '-' }} <span class="text-[10.5px] text-slate-400">({{ $i->karyawan->divisi->kode_divisi ?? '-' }})</span></td>
+                            <td class="py-1.5 px-3">
+                                @php
+                                    $tblNama = $i->karyawan->nama_lengkap ?? '-';
+                                    $tblInit = collect(explode(' ', trim($tblNama)))->filter()->take(2)->map(fn ($w) => strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'K';
+                                @endphp
+                                <div class="flex items-center gap-2">
+                                    @if($i->karyawan?->foto)
+                                        <img src="{{ asset('storage/' . $i->karyawan->foto) }}" alt="{{ $tblNama }}"
+                                             class="w-7 h-7 rounded-lg object-cover border border-slate-200 shrink-0 shadow-2xs">
+                                    @else
+                                        <div class="w-7 h-7 rounded-lg flex items-center justify-center font-extrabold text-[10px] border border-slate-200/80 bg-slate-50 shrink-0" style="color: {{ $themeColor1 }};">
+                                            {{ $tblInit }}
+                                        </div>
+                                    @endif
+                                    <div>
+                                        <span class="font-semibold text-slate-800">{{ $tblNama }}</span>
+                                        <span class="text-[10.5px] text-slate-400">({{ $i->karyawan->divisi->kode_divisi ?? '-' }})</span>
+                                    </div>
+                                </div>
+                            </td>
                             <td class="py-1.5 px-3 font-bold">
                                 {{ $i->masterCuti->nama_cuti ?? str_replace('_', ' ', ucfirst($i->jenis)) }}
                                 @if($i->masterCuti)
@@ -247,7 +336,7 @@
                                 @if($i->peringatan_sop)
                                     <span class="text-[11px] font-semibold text-rose-600">{{ $i->peringatan_sop }}</span>
                                 @else
-                                    <span class="text-emerald-600 text-[11px] font-semibold">Aman SOP</span>
+                                    <span class="text-emerald-600 text-[11px] font-semibold">Sesuai SOP</span>
                                 @endif
                             </td>
                             <td class="py-1.5 px-3 text-center">
@@ -256,8 +345,27 @@
                             <td class="py-1.5 px-3">
                                 <div class="flex items-center justify-center gap-1">
                                     @if($i->status === 'pending')
-                                        <form action="{{ route('izin.approve', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-6 h-6 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-600 flex items-center justify-center cursor-pointer" title="Setujui"><i data-lucide="check" class="w-3 h-3"></i></button></form>
-                                        <form action="{{ route('izin.reject', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center cursor-pointer" title="Tolak"><i data-lucide="x" class="w-3 h-3"></i></button></form>
+                                        <button type="button"
+                                                class="btnDetailIzin inline-flex items-center gap-1 h-6 px-2 rounded-md text-white text-[10.5px] font-bold hover:opacity-90 cursor-pointer"
+                                                style="background-color: {{ $themeColor1 }};"
+                                                title="Lihat Detail &amp; Approval"
+                                                data-id="{{ $i->id }}"
+                                                data-karyawan="{{ $i->karyawan->nama_lengkap ?? '-' }}"
+                                                data-foto="{{ $i->karyawan?->foto ? asset('storage/' . $i->karyawan->foto) : '' }}"
+                                                data-initials="{{ $tblInit }}"
+                                                data-divisi="{{ $i->karyawan->divisi->nama_divisi ?? ($i->karyawan->divisi->kode_divisi ?? '-') }}"
+                                                data-jenis="{{ $i->masterCuti->nama_cuti ?? str_replace('_', ' ', ucfirst($i->jenis)) }}"
+                                                data-kode="{{ $i->masterCuti->kode_cuti ?? $i->jenis }}"
+                                                data-periode="{{ $i->tanggal_mulai->format('d/m/Y') }} – {{ $i->tanggal_selesai->format('d/m/Y') }}"
+                                                data-durasi="{{ $i->durasi_tipe === 'setengah_hari' ? '½ Hari Kerja' : '1 Hari Penuh' }}"
+                                                data-surat="{{ $i->ada_surat_dokter ? 'Ada Surat Dokter' : 'Tanpa Surat Dokter' }}"
+                                                data-sop="{{ $i->peringatan_sop ?: 'Sesuai SOP' }}"
+                                                data-sop-aman="{{ $i->peringatan_sop ? '0' : '1' }}"
+                                                data-alasan="{{ $i->alasan ?: '-' }}"
+                                                data-approve-url="{{ route('izin.approve', $i) }}"
+                                                data-reject-url="{{ route('izin.reject', $i) }}">
+                                            <i data-lucide="clipboard-check" class="w-3 h-3"></i><span>Approve</span>
+                                        </button>
                                     @else
                                         <form action="{{ route('izin.cancel', $i) }}" method="POST" class="inline-flex m-0 p-0">@csrf<button type="submit" class="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer" title="Batalkan Persetujuan"><i data-lucide="rotate-ccw" class="w-3 h-3"></i></button></form>
                                     @endif
@@ -315,7 +423,7 @@
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tag" class="w-3.5 h-3.5"></i></div>
                                 <select name="master_cuti_id" data-required="Jenis wajib dipilih" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
                                     @foreach($masterCutiList as $mc)
-                                        <option value="{{ $mc->id }}">{{ $mc->nama_cuti }} ({{ $mc->kode_cuti }})</option>
+                                        <option value="{{ $mc->id }}" @selected(($tab ?? 'semua') !== 'semua' && $mc->kategori === $tab)>{{ $mc->nama_cuti }} ({{ $mc->kode_cuti }})</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -364,10 +472,122 @@
         </div>
     </div>
 </div>
+<!-- MODAL DETAIL & APPROVAL AJUAN -->
+<div class="modal fade" id="modalDetailIzin" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Detail &amp; Approval Ajuan</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Periksa rincian pengajuan sebelum menyetujui atau menolak</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white space-y-3.5">
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img id="detIzinFotoImg" src="" alt="" class="hidden w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 shadow-2xs">
+                            <div id="detIzinFotoInit" class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-xs border border-slate-200/80 bg-white shrink-0 shadow-2xs" style="color: {{ $themeColor1 }};">K</div>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Karyawan</div>
+                                <div id="detIzinKaryawan" class="text-sm font-black text-slate-900 truncate">-</div>
+                            </div>
+                        </div>
+                        <span id="detIzinDivisi" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-bold text-slate-700 shrink-0">-</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Jenis Ajuan</div>
+                            <div class="font-bold text-slate-800 mt-0.5">
+                                <span id="detIzinJenis">-</span>
+                                <span id="detIzinKode" class="ml-1 px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600 font-mono-num text-[10px]">-</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Periode Tanggal</div>
+                            <div id="detIzinPeriode" class="font-mono-num font-bold text-slate-800 mt-0.5">-</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Durasi</div>
+                            <div id="detIzinDurasi" class="font-semibold text-slate-700 mt-0.5">-</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Surat Dokter</div>
+                            <div id="detIzinSurat" class="font-semibold text-slate-700 mt-0.5">-</div>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/70">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Validasi SOP</div>
+                        <div id="detIzinSop" class="font-bold">-</div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/70">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Alasan / Keterangan</div>
+                        <div id="detIzinAlasan" class="text-slate-700 whitespace-pre-line">-</div>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+                    <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Tutup</button>
+                    <div class="flex items-center gap-2">
+                        <form id="formRejectIzin" action="" method="POST" class="inline m-0 p-0">
+                            @csrf
+                            <button type="submit" class="h-[34px] px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs">
+                                <i data-lucide="x-circle" class="w-3.5 h-3.5"></i><span>Tolak</span>
+                            </button>
+                        </form>
+                        <form id="formApproveIzin" action="" method="POST" class="inline m-0 p-0">
+                            @csrf
+                            <button type="submit" class="h-[34px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Setujui (Approve)</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('myscript')
 <script>
+    $(document).on('click', '.btnDetailIzin', function () {
+        const d = $(this).data();
+        $('#detIzinKaryawan').text(d.karyawan || '-');
+        if (d.foto) {
+            $('#detIzinFotoImg').attr('src', d.foto).attr('alt', d.karyawan || '').removeClass('hidden');
+            $('#detIzinFotoInit').addClass('hidden');
+        } else {
+            $('#detIzinFotoImg').addClass('hidden');
+            $('#detIzinFotoInit').text(d.initials || 'K').removeClass('hidden');
+        }
+        $('#detIzinDivisi').text(d.divisi || '-');
+        $('#detIzinJenis').text(d.jenis || '-');
+        $('#detIzinKode').text(d.kode || '-');
+        $('#detIzinPeriode').text(d.periode || '-');
+        $('#detIzinDurasi').text(d.durasi || '-');
+        $('#detIzinSurat').text(d.surat || '-');
+        $('#detIzinAlasan').text(d.alasan || '-');
+
+        const sopEl = $('#detIzinSop');
+        sopEl.text(d.sop || 'Sesuai SOP');
+        if (String(d.sopAman) === '1') {
+            sopEl.removeClass('text-rose-600').addClass('text-emerald-600');
+        } else {
+            sopEl.removeClass('text-emerald-600').addClass('text-rose-600');
+        }
+
+        $('#formApproveIzin').attr('action', d.approveUrl);
+        $('#formRejectIzin').attr('action', d.rejectUrl);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetailIzin'), { backdrop: 'static', keyboard: false }).show();
+    });
+
     $('.delete-confirm-form').on('submit', function (e) {
         e.preventDefault();
         const form = this;

@@ -453,10 +453,17 @@ class PayrollController extends Controller
                     ];
                 }
 
-                // Potongan Cicilan Pinjaman bulan ini & Sisa Pinjaman aktif
-                $cicilanBulan = (int) PinjamanCicilan::where('periode_bulan', $bulan)
+                // Potongan Cicilan Pinjaman bulan ini (sisa belum dibayar + yang sudah digenerate via potong_gaji)
+                $cicilanBelumBayar = (int) PinjamanCicilan::where('periode_bulan', $bulan)
+                    ->where('status', '!=', 'lunas')
+                    ->whereHas('pinjaman', fn ($q) => $q->where('karyawan_id', $kar->id)->where('status', 'aktif'))
+                    ->get()
+                    ->sum(fn ($c) => max(0, (int) $c->nominal - (int) ($c->nominal_terbayar ?? 0)));
+                $cicilanPotongGaji = (int) \App\Models\PinjamanPembayaran::where('sumber', 'potong_gaji')
+                    ->where('periode_gaji', $bulan)
                     ->whereHas('pinjaman', fn ($q) => $q->where('karyawan_id', $kar->id))
-                    ->sum('nominal_cicilan');
+                    ->sum('nominal');
+                $cicilanBulan = $cicilanBelumBayar + $cicilanPotongGaji;
                 if ($cicilanBulan > 0) {
                     $potonganTotal += $cicilanBulan;
                     $items[] = [

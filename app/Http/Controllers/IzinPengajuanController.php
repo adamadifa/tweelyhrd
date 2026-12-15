@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Divisi;
 use App\Models\HariLaranganIzin;
 use App\Models\IzinPengajuan;
 use App\Models\Karyawan;
@@ -17,14 +18,59 @@ class IzinPengajuanController extends Controller
 {
     public function index(Request $request)
     {
+        $tab = $request->query('tab', 'semua');
+        if (!in_array($tab, ['semua', 'izin', 'sakit', 'cuti', 'pulang_cepat'], true)) {
+            $tab = 'semua';
+        }
         $status = $request->query('status', '');
-        $izin = IzinPengajuan::with(['karyawan.divisi', 'masterCuti', 'approver'])
-            ->when($status, fn ($qr) => $qr->where('status', $status))
+        $karyawanId = $request->query('karyawan_id', '');
+        $divisiId = $request->query('divisi_id', '');
+
+        $applyCommonFilter = function ($query) use ($status, $karyawanId, $divisiId) {
+            return $query
+                ->when($status, fn ($qr) => $qr->where('status', $status))
+                ->when($karyawanId, fn ($qr) => $qr->where('karyawan_id', $karyawanId))
+                ->when($divisiId, fn ($qr) => $qr->whereHas('karyawan', fn ($kq) => $kq->where('divisi_id', $divisiId)));
+        };
+
+        $applyTabFilter = function ($query, string $tabKey) {
+            if ($tabKey === 'semua') {
+                return $query;
+            }
+            return $query->where(function ($q) use ($tabKey) {
+                $q->whereHas('masterCuti', fn ($mc) => $mc->where('kategori', $tabKey));
+                if ($tabKey === 'pulang_cepat') {
+                    $q->orWhere('jenis', 'IZIN-PULANG-CEPAT');
+                } else {
+                    $q->orWhere('jenis', $tabKey);
+                }
+            });
+        };
+
+        $izinQuery = $applyCommonFilter(IzinPengajuan::with(['karyawan.divisi', 'masterCuti', 'approver']));
+        $applyTabFilter($izinQuery, $tab);
+
+        $izin = $izinQuery
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
+        $applyPendingBase = function () use ($karyawanId, $divisiId) {
+            return IzinPengajuan::where('status', 'pending')
+                ->when($karyawanId, fn ($qr) => $qr->where('karyawan_id', $karyawanId))
+                ->when($divisiId, fn ($qr) => $qr->whereHas('karyawan', fn ($kq) => $kq->where('divisi_id', $divisiId)));
+        };
+
+        $tabCounts = [
+            'semua' => $applyPendingBase()->count(),
+            'izin' => $applyTabFilter($applyPendingBase(), 'izin')->count(),
+            'sakit' => $applyTabFilter($applyPendingBase(), 'sakit')->count(),
+            'cuti' => $applyTabFilter($applyPendingBase(), 'cuti')->count(),
+            'pulang_cepat' => $applyTabFilter($applyPendingBase(), 'pulang_cepat')->count(),
+        ];
+
         $karyawanList = Karyawan::where('is_aktif', true)->orderBy('nama_lengkap')->get();
+        $divisiList = Divisi::orderBy('nama_divisi')->get();
         $masterCutiList = MasterCuti::where('is_aktif', true)->orderBy('kategori')->orderBy('nama_cuti')->get();
         $stats = [
             'total' => IzinPengajuan::count(),
@@ -37,7 +83,7 @@ class IzinPengajuanController extends Controller
                 })->count(),
         ];
 
-        return view('operasional.izin.index', compact('izin', 'karyawanList', 'masterCutiList', 'stats', 'status'));
+        return view('operasional.izin.index', compact('izin', 'karyawanList', 'divisiList', 'masterCutiList', 'stats', 'status', 'karyawanId', 'divisiId', 'tab', 'tabCounts'));
     }
 
     public function store(Request $request)

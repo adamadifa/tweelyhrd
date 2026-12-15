@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('titlepage', 'Template KPI 20 Jabatan')
+@section('titlepage', 'Template KPI Jabatan')
 
 @php
     $themeColor1 = $general_setting->theme_color_1 ?? '#C2185B';
@@ -17,10 +17,10 @@
         <div>
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <i data-lucide="bar-chart-3" class="w-5 h-5" style="color: {{ $themeColor1 }};"></i>
-                <span>Template KPI 20 Jabatan</span>
+                <span>Template KPI Jabatan</span>
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Indikator, bobot, target, sumber data otomatis, dan status aktif dapat diatur dinamis per jabatan
+                Pilih jabatan untuk melihat detail indikator, bobot, target, serta tambah, edit, atau hapus indikator KPI
             </p>
         </div>
 
@@ -30,7 +30,7 @@
                 <span class="mx-2 text-slate-300">/</span>
                 <span class="text-slate-500">KPI</span>
                 <span class="mx-2 text-slate-300">/</span>
-                <span class="font-bold text-slate-800">Template 20 Jabatan</span>
+                <span class="font-bold text-slate-800">Template Jabatan</span>
             </nav>
             <a href="{{ route('kpi.penilaian.index') }}" class="inline-flex items-center gap-1.5 h-[34px] px-4 rounded-lg text-white text-xs font-bold shadow-xs hover:opacity-90 transition" style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
                 <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i><span>Buka Penilaian Bulanan</span>
@@ -69,132 +69,140 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        @foreach($templates as $tpl)
-            <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
-                <div class="px-3.5 py-2.5 text-white flex items-center justify-between" style="background-color: {{ $themeColor1 }};">
-                    <div>
-                        <span class="text-xs font-bold">{{ $tpl->jabatan->nama_jabatan ?? $tpl->nama_template }}</span>
-                        <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono-num">{{ $tpl->jabatan->kode_jabatan ?? '-' }}</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-[11px] font-mono-num font-bold">Total Bobot: {{ $tpl->items->where('is_aktif', true)->sum('bobot') }}%</span>
-                        <button type="button" class="h-[26px] px-2.5 rounded bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold cursor-pointer btnAddKpiItem"
-                                data-tid="{{ $tpl->id }}" data-jname="{{ $tpl->jabatan->nama_jabatan ?? '' }}">
-                            + Indikator
-                        </button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="text-[10.5px] font-bold uppercase text-slate-500 bg-slate-50 border-b border-slate-100">
-                                <th class="py-1.5 px-3">Indikator</th>
-                                <th class="py-1.5 px-2 text-center">Bobot</th>
-                                <th class="py-1.5 px-2 text-center">Target</th>
-                                <th class="py-1.5 px-2 text-center">Sumber</th>
-                                <th class="py-1.5 px-2 text-center">Status</th>
-                                <th class="py-1.5 px-2 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @foreach($tpl->items as $it)
-                                <tr class="{{ !$it->is_aktif ? 'opacity-50' : '' }}">
-                                    <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $it->nama_indikator }}</td>
-                                    <td class="py-1.5 px-2 text-center font-mono-num font-bold">{{ (int)$it->bobot }}%</td>
-                                    <td class="py-1.5 px-2 text-center font-mono-num">{{ $it->jenis_target === 'maksimal' ? '≤' : '≥' }} {{ (int)$it->target }} {{ $it->satuan }}</td>
-                                    <td class="py-1.5 px-2 text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono-num">{{ $it->sumber_data }}</span></td>
-                                    <td class="py-1.5 px-2 text-center">
-                                        <form action="{{ route('kpi.items.toggle', $it) }}" method="POST" class="inline-flex m-0 p-0">@csrf
-                                            <button type="submit" class="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer {{ $it->is_aktif ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">{{ $it->is_aktif ? 'Aktif' : 'Off' }}</button>
-                                        </form>
-                                    </td>
-                                    <td class="py-1.5 px-2 text-center">
-                                        <form action="{{ route('kpi.items.destroy', $it) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')
-                                            <button type="submit" class="w-6 h-6 rounded bg-rose-50 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+    <!-- 3. SEARCH & FILTER BAR -->
+    <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="relative flex-1 max-w-md">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <i data-lucide="search" class="w-3.5 h-3.5"></i>
             </div>
-        @endforeach
-    </div>
-</div>
-
-<!-- MODAL TAMBAH INDIKATOR KPI -->
-<div class="modal fade" id="modalKpiItem" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 680px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0" id="modalKpiTitle">Tambah Indikator KPI</h5>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="modal-body p-5 bg-white">
-                <form action="{{ route('kpi.items.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
-                    @csrf
-                    <input type="hidden" name="kpi_template_id" id="kpi_tid">
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Indikator <span class="text-rose-500">*</span></label>
-                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="target" class="w-3.5 h-3.5"></i></div>
-                        <input type="text" name="nama_indikator" data-required="Wajib diisi" class="w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200"></div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Bobot (%) <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="percent" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="bobot" step="0.5" min="0" max="100" value="20" data-required="Wajib diisi" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Target <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="flag" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="target" step="0.01" min="0" value="100" data-required="Wajib diisi" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Satuan <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="scale" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="satuan" value="%" data-required="Wajib diisi" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200"></div>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis Target</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i></div>
-                            <select name="jenis_target" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200"><option value="minimal">Minimal</option><option value="maksimal">Maksimal</option></select></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Batas Skor</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="shield" class="w-3.5 h-3.5"></i></div>
-                            <select name="batas_skor" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200"><option value="cap_100">Max 100</option><option value="unlimited">Unlimited</option></select></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Sumber Data</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="database" class="w-3.5 h-3.5"></i></div>
-                            <select name="sumber_data" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="manual">Manual</option><option value="absensi_hadir">Absensi Hadir</option><option value="absensi_telat">Absensi Telat</option>
-                                <option value="host_live_qty">Host Live Qty</option><option value="host_live_konten">Konten</option><option value="host_live_tap">Tap Layar</option><option value="host_live_ga">Tip GA</option><option value="host_kosong">Jadwal Kosong</option><option value="host_hadir">Kehadiran Shift Host (%)</option><option value="penjualan_perusahaan">Penjualan Perusahaan (Pcs)</option>
-                            </select></div>
-                        </div>
-                    </div>
-                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan</span></button>
-                    </div>
-                </form>
-            </div>
+            <input type="text" id="searchJabatan" placeholder="Cari nama jabatan atau kode jabatan..."
+                   class="w-full h-[36px] pl-9 pr-3 text-xs font-medium rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500">
         </div>
+        <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" class="filter-bobot h-[32px] px-3 rounded-lg font-bold border border-slate-200 bg-slate-900 text-white cursor-pointer" data-filter="all">Semua ({{ $totalTemplates }})</button>
+            <button type="button" class="filter-bobot h-[32px] px-3 rounded-lg font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer" data-filter="valid">Bobot 100%</button>
+            <button type="button" class="filter-bobot h-[32px] px-3 rounded-lg font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer" data-filter="invalid">Belum 100%</button>
+        </div>
+    </div>
+
+    <!-- 4. DAFTAR JABATAN -->
+    <div id="jabatanGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        @forelse($templates as $tpl)
+            @php
+                $namaJabatan = $tpl->jabatan->nama_jabatan ?? $tpl->nama_template;
+                $kodeJabatan = $tpl->jabatan->kode_jabatan ?? '-';
+                $aktifCount = $tpl->items->where('is_aktif', true)->count();
+                $totalCount = $tpl->items->count();
+                $autoCount = $tpl->items->where('is_aktif', true)->where('sumber_data', '!=', 'manual')->count();
+                $totalBobot = (float) $tpl->items->where('is_aktif', true)->sum('bobot');
+                $isBobotPas = abs($totalBobot - 100) < 0.01;
+            @endphp
+            <div class="jabatan-card group rounded-xl bg-white border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between overflow-hidden"
+                 data-search="{{ strtolower($namaJabatan . ' ' . $kodeJabatan) }}"
+                 data-valid="{{ $isBobotPas ? '1' : '0' }}">
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white shadow-2xs"
+                                 style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                                <i data-lucide="briefcase" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-bold text-slate-900 truncate" title="{{ $namaJabatan }}">{{ $namaJabatan }}</h3>
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono-num font-bold mt-0.5">
+                                    {{ $kodeJabatan }}
+                                </span>
+                            </div>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-mono-num font-bold {{ $isBobotPas ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-amber-50 text-amber-700 border border-amber-200/80' }}">
+                            {{ rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.') }}%
+                        </span>
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full transition-all {{ $isBobotPas ? 'bg-emerald-500' : ($totalBobot > 100 ? 'bg-rose-500' : 'bg-amber-500') }}"
+                                 style="width: {{ min(100, max(0, $totalBobot)) }}%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
+                            <span class="block text-[10px] text-slate-400 font-semibold">Aktif</span>
+                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $aktifCount }}</span>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
+                            <span class="block text-[10px] text-slate-400 font-semibold">Total</span>
+                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $totalCount }}</span>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
+                            <span class="block text-[10px] text-slate-400 font-semibold">Otomatis</span>
+                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $autoCount }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-[11px] font-medium {{ $isBobotPas ? 'text-emerald-600' : 'text-amber-600' }}">
+                        {{ $isBobotPas ? 'Bobot lengkap 100%' : 'Perlu penyesuaian bobot' }}
+                    </span>
+                    <a href="{{ route('kpi.templates.show', $tpl) }}"
+                       class="inline-flex items-center gap-1 h-[30px] px-3 rounded-lg text-white text-xs font-bold shadow-2xs hover:opacity-90 transition"
+                       style="background-color: {{ $themeColor1 }};">
+                        <span>Detail</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+            </div>
+        @empty
+            <div class="col-span-full rounded-xl bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-500">
+                Belum ada template KPI jabatan.
+            </div>
+        @endforelse
+    </div>
+
+    <div id="emptyFilterState" class="hidden rounded-xl bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-500">
+        Tidak ada jabatan yang sesuai dengan pencarian atau filter.
     </div>
 </div>
 @endsection
 
 @push('myscript')
 <script>
-    $('.btnAddKpiItem').on('click', function () {
-        $('#kpi_tid').val($(this).data('tid'));
-        $('#modalKpiTitle').text('Tambah Indikator KPI: ' + $(this).data('jname'));
-        new bootstrap.Modal(document.getElementById('modalKpiItem')).show();
-    });
+    (function () {
+        let activeFilter = 'all';
+
+        function applyFilters() {
+            const q = ($('#searchJabatan').val() || '').toLowerCase().trim();
+            let visible = 0;
+
+            $('.jabatan-card').each(function () {
+                const text = $(this).data('search') || '';
+                const isValid = String($(this).data('valid')) === '1';
+                const matchSearch = !q || text.includes(q);
+                const matchFilter = activeFilter === 'all'
+                    || (activeFilter === 'valid' && isValid)
+                    || (activeFilter === 'invalid' && !isValid);
+
+                if (matchSearch && matchFilter) {
+                    $(this).show();
+                    visible++;
+                } else {
+                    $(this).hide();
+                }
+            });
+
+            $('#emptyFilterState').toggleClass('hidden', visible > 0);
+        }
+
+        $('#searchJabatan').on('input', applyFilters);
+
+        $('.filter-bobot').on('click', function () {
+            activeFilter = $(this).data('filter');
+            $('.filter-bobot').removeClass('bg-slate-900 text-white').addClass('bg-white text-slate-600');
+            $(this).removeClass('bg-white text-slate-600').addClass('bg-slate-900 text-white');
+            applyFilters();
+        });
+    })();
 </script>
 @endpush

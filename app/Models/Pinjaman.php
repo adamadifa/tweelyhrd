@@ -19,6 +19,16 @@ class Pinjaman extends Model
 
     public function cicilan(): HasMany
     {
-        return $this->hasMany(PinjamanCicilan::class, 'pinjaman_id')->orderByDesc('tanggal_bayar');
+        return $this->hasMany(PinjamanCicilan::class, 'pinjaman_id')
+            ->orderBy('cicilan_ke')
+            ->orderBy('periode_bulan')
+            ->orderBy('id');
+    }
+
+    public function pembayaran(): HasMany
+    {
+        return $this->hasMany(PinjamanPembayaran::class, 'pinjaman_id')
+            ->orderByDesc('tanggal_bayar')
+            ->orderByDesc('id');
     }
 }

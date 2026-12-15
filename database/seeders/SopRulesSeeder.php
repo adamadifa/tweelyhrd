@@ -114,9 +114,9 @@ class SopRulesSeeder extends Seeder
             ['kode' => 'BONUS-JUAL-HOST', 'nama' => 'Insentif Penjualan Host Live', 'jenis' => 'bonus', 'nom' => 100, 'satuan' => 'per pcs terjual', 'tol' => 0, 'ket' => 'Rp 100 × Qty terjual (Shopee + TikTok)'],
             ['kode' => 'BONUS-KONTEN-HOST', 'nama' => 'Bonus Konten Host Live', 'jenis' => 'bonus', 'nom' => 5000, 'satuan' => 'per konten', 'tol' => 0, 'ket' => 'Rp 5.000 per keterlibatan konten'],
             ['kode' => 'TIP-GA', 'nama' => 'Tip Giveaway (GA)', 'jenis' => 'bonus', 'nom' => 25000, 'satuan' => 'per event giveaway', 'tol' => 0, 'ket' => 'Rp 25.000 per host per event GA'],
-            ['kode' => 'FYP-50K', 'nama' => 'Bonus Konten FYP > 50K Views', 'jenis' => 'bonus', 'nom' => 25000, 'satuan' => 'per konten', 'tol' => 0, 'ket' => 'Tier views ≥ 50.000'],
-            ['kode' => 'FYP-100K', 'nama' => 'Bonus Konten FYP > 100K Views', 'jenis' => 'bonus', 'nom' => 100000, 'satuan' => 'per konten', 'tol' => 0, 'ket' => 'Tier views ≥ 100.000'],
-            ['kode' => 'FYP-1JT', 'nama' => 'Bonus Konten FYP 1 Juta Views', 'jenis' => 'bonus', 'nom' => 1000000, 'satuan' => 'per konten', 'tol' => 0, 'ket' => 'Tier views ≥ 1.000.000'],
+            ['kode' => 'FYP-50K', 'nama' => 'Bonus Konten FYP > 50K Views', 'jenis' => 'bonus', 'nom' => 25000, 'satuan' => 'per konten', 'tol' => 0, 'min_views' => 50000, 'ket' => 'Tier views ≥ 50.000'],
+            ['kode' => 'FYP-100K', 'nama' => 'Bonus Konten FYP > 100K Views', 'jenis' => 'bonus', 'nom' => 100000, 'satuan' => 'per konten', 'tol' => 0, 'min_views' => 100000, 'ket' => 'Tier views ≥ 100.000'],
+            ['kode' => 'FYP-1JT', 'nama' => 'Bonus Konten FYP 1 Juta Views', 'jenis' => 'bonus', 'nom' => 1000000, 'satuan' => 'per konten', 'tol' => 0, 'min_views' => 1000000, 'ket' => 'Tier views ≥ 1.000.000'],
         ];
         foreach ($komp as $k) {
             AturanKompensasi::firstOrCreate(
@@ -127,6 +127,7 @@ class SopRulesSeeder extends Seeder
                     'nominal' => $k['nom'],
                     'satuan' => $k['satuan'],
                     'toleransi' => $k['tol'],
+                    'min_views' => $k['min_views'] ?? 0,
                     'keterangan' => $k['ket'],
                     'is_aktif' => true,
                 ]
