@@ -257,6 +257,14 @@
                         </div>
                     </div>
                 </div>
+                <a href="{{ route('konten.index') }}"
+                   class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition duration-150 {{ request()->routeIs('konten.*') ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/80 hover:bg-white/10 hover:text-white font-semibold' }} group">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="sparkles" class="w-4 h-4 {{ request()->routeIs('konten.*') ? 'text-white' : 'text-white/70 group-hover:text-white' }}"></i>
+                        <span>Konten &amp; Bonus Video</span>
+                    </div>
+                    @if(request()->routeIs('konten.*'))<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/80"></i>@endif
+                </a>
                 @endcan
 
                 @can('operasional.izin')

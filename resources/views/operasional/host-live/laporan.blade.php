@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('titlepage', 'Laporan Live, Konten & GA Host')
+@section('titlepage', 'Laporan Penjualan & Tap Layar Host Live')
 
 @php
     $themeColor1 = $general_setting->theme_color_1 ?? '#C2185B';
@@ -7,17 +7,17 @@
 @endphp
 
 @section('content')
-<div class="w-full space-y-3.5" x-data="{ activeTab: '{{ $tab }}', viewMode: 'list' }">
+<div class="w-full space-y-3.5" x-data="{ viewMode: 'list' }">
 
     <!-- 1. PAGE HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
         <div>
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <i data-lucide="video" class="w-5 h-5" style="color: {{ $themeColor1 }};"></i>
-                <span>Laporan Live, Konten &amp; GA</span>
+                <span>Laporan Penjualan &amp; Tap Layar Host Live</span>
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Tarif aktif SOP: Insentif <strong class="font-mono-num">Rp {{ number_format($ratePcs, 0, ',', '.') }}/pcs</strong> · Konten <strong class="font-mono-num">Rp {{ number_format($rateKonten, 0, ',', '.') }}</strong> · Tip GA <strong class="font-mono-num">Rp {{ number_format($rateGa, 0, ',', '.') }}</strong>
+                Tarif aktif SOP: Insentif Penjualan <strong class="font-mono-num">Rp {{ number_format($ratePcs, 0, ',', '.') }}/pcs</strong> · Target Tap Layar <strong class="font-mono-num">25.000 / shift</strong>
             </p>
         </div>
 
@@ -27,24 +27,9 @@
                 <span class="mx-2 text-slate-300">/</span>
                 <span class="text-slate-500">Host Live</span>
                 <span class="mx-2 text-slate-300">/</span>
-                <span class="font-bold text-slate-800">Laporan &amp; Bonus</span>
+                <span class="font-bold text-slate-800">Laporan Penjualan &amp; Tap</span>
             </nav>
             <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAturFyp"
-                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
-                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-amber-600"></i>
-                    <span>Atur Tier FYP</span>
-                </button>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#modalSyncFyp"
-                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-600"></i>
-                    <span>Generate FYP (By Link)</span>
-                </button>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAddKonten"
-                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                    <span>Input Konten / FYP / GA</span>
-                </button>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#modalAddReport"
                         class="inline-flex items-center gap-1.5 h-[34px] px-4 text-white font-bold rounded-lg text-xs shadow-xs transition active:scale-95 cursor-pointer hover:opacity-90"
                         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
@@ -58,7 +43,7 @@
     <!-- 2. STATISTIC STRIP -->
     <div class="relative overflow-hidden rounded-xl text-white shadow-xs"
          style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-        <div class="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+        <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
             <div class="p-3 sm:p-3.5 flex items-center justify-between">
                 <div class="space-y-0.5">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Qty Efektif ({{ $periodeLabel }})</span>
@@ -83,38 +68,17 @@
                 </div>
                 <i data-lucide="clock" class="w-9 h-9 text-white/[0.14]"></i>
             </div>
-            <div class="p-3 sm:p-3.5 flex items-center justify-between">
-                <div class="space-y-0.5">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Bonus Konten / GA</span>
-                    <span class="text-lg sm:text-xl font-black font-mono-num block">Rp {{ number_format($stats['total_bonus_konten_ga'], 0, ',', '.') }}</span>
-                    <span class="text-[10px] text-white/60 block">Konten, FYP &amp; Tip GA</span>
-                </div>
-                <i data-lucide="gift" class="w-9 h-9 text-white/[0.14]"></i>
-            </div>
         </div>
     </div>
 
-    <!-- 3. TABS & FILTER TOOLBAR -->
+    <!-- 3. FILTER TOOLBAR -->
     <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 gap-0.5">
-            <button type="button" @click="activeTab = 'laporan'" :class="activeTab === 'laporan' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
-                    :style="activeTab === 'laporan' ? 'background-color: {{ $themeColor1 }};' : ''"
-                    class="px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 transition cursor-pointer">
-                <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Laporan Sesi Live</span>
-            </button>
-            <button type="button" @click="activeTab = 'konten'" :class="activeTab === 'konten' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
-                    :style="activeTab === 'konten' ? 'background-color: {{ $themeColor1 }};' : ''"
-                    class="px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 transition cursor-pointer">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>Konten, FYP, Tema &amp; Tip GA</span>
-            </button>
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
+            <button type="button" @click="viewMode = 'list'" :class="viewMode === 'list' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'list' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="layout-list" class="w-3.5 h-3.5"></i><span>Kartu</span></button>
+            <button type="button" @click="viewMode = 'table'" :class="viewMode === 'table' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'table' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="table-2" class="w-3.5 h-3.5"></i><span>Tabel</span></button>
         </div>
 
-        <div class="flex items-center gap-2">
-            <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
-                <button type="button" @click="viewMode = 'list'" :class="viewMode === 'list' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'list' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="layout-list" class="w-3.5 h-3.5"></i><span>Kartu</span></button>
-                <button type="button" @click="viewMode = 'table'" :class="viewMode === 'table' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'table' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="table-2" class="w-3.5 h-3.5"></i><span>Tabel</span></button>
-            </div>
-            <form action="{{ route('host-live.laporan.index') }}" method="GET" class="flex flex-wrap items-center gap-1.5">
+        <form action="{{ route('host-live.laporan.index') }}" method="GET" class="flex flex-wrap items-center gap-1.5">
                 <div class="relative">
                     <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
                     <input type="text" name="tanggal_dari" value="{{ $tanggalDari }}" class="flatpickr-date w-[132px] h-[34px] pl-8 pr-2.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white cursor-pointer" title="Tanggal Dari">
@@ -142,11 +106,10 @@
                     </a>
                 @endif
             </form>
-        </div>
     </div>
 
-    <!-- TAB 1: LAPORAN SESI LIVE (CARD LIST) -->
-    <div x-show="activeTab === 'laporan' && viewMode === 'list'" class="space-y-2">
+    <!-- 4. LAPORAN SESI LIVE (CARD LIST) -->
+    <div x-show="viewMode === 'list'" class="space-y-2">
         @forelse($reports as $r)
             @php
                 $nama = $r->karyawan->nama_lengkap ?? '-';
@@ -238,8 +201,8 @@
         @endforelse
     </div>
 
-    <!-- TAB 1: LAPORAN SESI LIVE (TABLE) -->
-    <div x-show="activeTab === 'laporan' && viewMode === 'table'" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden" style="display: none;">
+    <!-- 5. LAPORAN SESI LIVE (TABLE) -->
+    <div x-show="viewMode === 'table'" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden" style="display: none;">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
@@ -320,149 +283,6 @@
         </div>
     </div>
 
-    <!-- TAB 2: KONTEN, FYP, TEMA & TIP GA (CARD LIST) -->
-    <div x-show="activeTab === 'konten' && viewMode === 'list'" class="space-y-2" style="display: none;">
-        @forelse($kontenRecords as $kr)
-            @php
-                $nama = $kr->karyawan->nama_lengkap ?? '-';
-                $initials = collect(explode(' ', trim($nama)))->filter()->take(2)->map(fn ($w) => strtoupper(substr($w, 0, 1)))->implode('');
-            @endphp
-            <div class="bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 shadow-2xs hover:shadow-sm hover:border-slate-300/90 transition-all duration-150">
-                <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
-                    <div class="lg:col-span-4 pb-2.5 lg:pb-0 lg:pr-4 flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border border-slate-200/80 bg-slate-50" style="color: {{ $themeColor1 }};">
-                            {{ $initials ?: 'K' }}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <h3 class="text-[13px] font-bold text-slate-900 truncate mb-0">{{ $nama }}</h3>
-                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px] uppercase">{{ str_replace('_', ' ', $kr->jenis) }}</span>
-                            </div>
-                            <p class="text-[11px] text-slate-500 mt-0.5 mb-0 flex items-center gap-1.5 font-mono-num">
-                                <i data-lucide="calendar" class="w-3 h-3 text-slate-400"></i>
-                                <span>{{ $kr->tanggal->format('d M Y') }}</span>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="lg:col-span-4 py-2 lg:py-0 lg:px-4 flex flex-col justify-center gap-0.5 min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[11px] font-semibold text-slate-700 font-mono-num">Qty: {{ $kr->jumlah }} · Views: {{ number_format($kr->views) }}</span>
-                            @if($kr->platform)
-                                <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 text-[9.5px] font-bold uppercase">{{ $kr->platform }}</span>
-                            @endif
-                        </div>
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-[11px] text-slate-500 truncate">{{ $kr->judul_atau_link ?: '-' }}</span>
-                            @if($kr->link_konten)
-                                <a href="{{ $kr->link_konten }}" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-0.5 text-[10.5px] font-bold hover:underline" style="color: {{ $themeColor1 }};">
-                                    <i data-lucide="external-link" class="w-3 h-3"></i><span>Link</span>
-                                </a>
-                            @endif
-                        </div>
-                    </div>
-                    <div class="lg:col-span-3 py-2 lg:py-0 lg:px-4 flex flex-col justify-center gap-0.5 min-w-0">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Bonus</span>
-                        <span class="text-sm font-black font-mono-num text-emerald-700">Rp {{ number_format($kr->total_nominal, 0, ',', '.') }}</span>
-                    </div>
-                    <div class="lg:col-span-1 pt-2.5 lg:pt-0 lg:pl-4 flex items-center justify-end gap-1.5">
-                        <button type="button"
-                                class="btnEditKonten w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 flex items-center justify-center cursor-pointer"
-                                title="Edit"
-                                data-id="{{ $kr->id }}"
-                                data-karyawan="{{ $kr->karyawan_id }}"
-                                data-tanggal="{{ $kr->tanggal->format('Y-m-d') }}"
-                                data-jenis="{{ $kr->jenis }}"
-                                data-jumlah="{{ $kr->jumlah }}"
-                                data-views="{{ $kr->views }}"
-                                data-nominal="{{ $kr->nominal_satuan }}"
-                                data-judul="{{ $kr->judul_atau_link ?? '' }}"
-                                data-link="{{ $kr->link_konten ?? '' }}"
-                                data-platform="{{ $kr->platform ?? '' }}"
-                                data-status="{{ $kr->status }}">
-                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')
-                            <button type="submit" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        @empty
-            <div class="py-12 text-center bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
-                <h4 class="text-sm font-bold text-slate-800">Belum ada catatan konten / FYP / Tip GA</h4>
-            </div>
-        @endforelse
-    </div>
-
-    <!-- TAB 2: KONTEN, FYP, TEMA & TIP GA (TABLE) -->
-    <div x-show="activeTab === 'konten' && viewMode === 'table'" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden" style="display: none;">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse whitespace-nowrap">
-                <thead>
-                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
-                        <th colspan="8" class="px-3.5 py-2"><span class="text-xs font-bold flex items-center gap-2"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Konten, FYP, Tema &amp; Tip GA ({{ $periodeLabel }})</span></th>
-                    </tr>
-                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
-                        <th class="py-2 px-3">Tanggal</th>
-                        <th class="py-2 px-3">Karyawan</th>
-                        <th class="py-2 px-3 text-center">Jenis</th>
-                        <th class="py-2 px-3 text-center">Jumlah</th>
-                        <th class="py-2 px-3 text-right">Views</th>
-                        <th class="py-2 px-3 text-right">Total Nominal</th>
-                        <th class="py-2 px-3">Judul / Link</th>
-                        <th class="py-2 px-3 text-center w-16">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 text-xs">
-                    @forelse($kontenRecords as $kr)
-                        <tr class="hover:bg-slate-50/80">
-                            <td class="py-1.5 px-3 font-mono-num">{{ $kr->tanggal->format('d/m/Y') }}</td>
-                            <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $kr->karyawan->nama_lengkap ?? '-' }}</td>
-                            <td class="py-1.5 px-3 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10.5px] uppercase">{{ str_replace('_', ' ', $kr->jenis) }}</span></td>
-                            <td class="py-1.5 px-3 text-center font-mono-num font-bold">{{ $kr->jumlah }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num">{{ number_format($kr->views) }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num font-bold text-emerald-700">Rp {{ number_format($kr->total_nominal, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-slate-500 max-w-xs truncate">
-                                @if($kr->platform)
-                                    <span class="px-1.5 py-0.2 mr-1 rounded bg-slate-100 text-slate-600 text-[9.5px] font-bold uppercase">{{ $kr->platform }}</span>
-                                @endif
-                                <span>{{ $kr->judul_atau_link ?? '-' }}</span>
-                                @if($kr->link_konten)
-                                    <a href="{{ $kr->link_konten }}" target="_blank" rel="noopener noreferrer" class="ml-1.5 inline-flex items-center gap-0.5 text-[10.5px] font-bold hover:underline" style="color: {{ $themeColor1 }};">
-                                        <i data-lucide="external-link" class="w-3 h-3"></i><span>Buka</span>
-                                    </a>
-                                @endif
-                            </td>
-                            <td class="py-1.5 px-3 text-center">
-                                <div class="inline-flex items-center gap-1">
-                                    <button type="button"
-                                            class="btnEditKonten w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
-                                            title="Edit"
-                                            data-id="{{ $kr->id }}"
-                                            data-karyawan="{{ $kr->karyawan_id }}"
-                                            data-tanggal="{{ $kr->tanggal->format('Y-m-d') }}"
-                                            data-jenis="{{ $kr->jenis }}"
-                                            data-jumlah="{{ $kr->jumlah }}"
-                                            data-views="{{ $kr->views }}"
-                                            data-nominal="{{ $kr->nominal_satuan }}"
-                                            data-judul="{{ $kr->judul_atau_link ?? '' }}"
-                                            data-link="{{ $kr->link_konten ?? '' }}"
-                                            data-platform="{{ $kr->platform ?? '' }}"
-                                            data-status="{{ $kr->status }}">
-                                        <i data-lucide="pencil" class="w-3 h-3"></i>
-                                    </button>
-                                    <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')<button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3 h-3"></i></button></form>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">Belum ada catatan konten / FYP / Tip GA pada periode {{ $periodeLabel }}.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
 </div>
 
 <!-- MODAL LAPORAN SESI LIVE -->
@@ -536,340 +356,6 @@
     </div>
 </div>
 
-<!-- MODAL KONTEN / FYP / TIP GA -->
-<div class="modal fade" id="modalAddKonten" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 660px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-white shadow-xs" style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Input Konten, Bonus FYP, Tema &amp; Tip GA</h5>
-                        <p class="text-[11px] text-slate-500 mb-0">Catat bonus keterlibatan konten, views FYP, dan giveaway</p>
-                    </div>
-                </div>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="modal-body p-5 bg-white">
-                <form action="{{ route('host-live.konten.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
-                    @csrf
-                    <input type="hidden" name="platform" id="kontenPlatformInput" value="">
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Konten <span class="text-slate-400 font-normal">(TikTok / YouTube / IG / Shopee)</span></label>
-                        <div class="flex items-center gap-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="link" class="w-3.5 h-3.5"></i></div>
-                                <input type="url" name="link_konten" id="kontenLinkInput" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="https://www.tiktok.com/@.../video/...">
-                            </div>
-                            <button type="button" id="btnFetchKontenMeta"
-                                    class="h-[36px] px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                                <span id="btnFetchMetaLabel">Ambil Info</span>
-                            </button>
-                        </div>
-                        <p id="kontenMetaStatus" class="hidden text-[11px] mt-1 mb-0"></p>
-                    </div>
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Tema</label>
-                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="file-text" class="w-3.5 h-3.5"></i></div>
-                        <input type="text" name="judul" id="kontenJudulInput" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="Otomatis terisi dari link atau ketik manual"></div>
-                    </div>
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Tim yang Terlibat <span class="text-rose-500">*</span> <span class="text-slate-400 font-normal">(Bisa pilih lebih dari 1 orang)</span></label>
-                        <select name="karyawan_ids[]" multiple data-required="Pilih minimal 1 anggota tim" class="select2 w-full text-xs rounded-lg border border-slate-200" data-placeholder="Pilih karyawan / host / content creator...">
-                            @foreach($hostList as $h)<option value="{{ $h->id }}">{{ $h->nama_lengkap }}{{ $h->jabatan ? ' — ' . $h->jabatan->nama_jabatan : '' }}</option>@endforeach
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="tanggal" value="{{ date('Y-m-d') }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tag" class="w-3.5 h-3.5"></i></div>
-                            <select name="jenis" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="konten">Konten (Auto Bonus Konten + Tier FYP)</option>
-                                <option value="tip_ga">Tip Giveaway (Default Rp {{ number_format($rateGa, 0, ',', '.') }})</option>
-                            </select></div>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jumlah <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="jumlah" value="1" min="1" data-required="Wajib diisi" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Views (FYP)</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="eye" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="views" id="kontenViewsInput" value="0" min="0" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nominal Satuan</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="banknote" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="nominal_satuan" placeholder="Auto SOP" class="money w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                    </div>
-                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan</span></button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL EDIT KONTEN / FYP / TIP GA -->
-<div class="modal fade" id="modalEditKonten" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-                        <i data-lucide="pencil" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Edit Catatan Konten / FYP / Tip GA</h5>
-                        <p class="text-[11px] text-slate-500 mb-0">Perbarui karyawan, tanggal, views, link, atau nominal bonus</p>
-                    </div>
-                </div>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="modal-body p-5 bg-white">
-                <form id="formEditKonten" action="" method="POST" class="space-y-3 v2-validate" novalidate>
-                    @csrf
-                    @method('PUT')
-                    <input type="hidden" name="platform" id="ek_platform" value="">
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Konten</label>
-                        <div class="flex items-center gap-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="link" class="w-3.5 h-3.5"></i></div>
-                                <input type="url" name="link_konten" id="ek_link" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="https://www.tiktok.com/@.../video/...">
-                            </div>
-                            <button type="button" id="btnFetchEditKontenMeta"
-                                    class="h-[36px] px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                                <span id="btnFetchEditMetaLabel">Ambil Info</span>
-                            </button>
-                        </div>
-                        <p id="ek_meta_status" class="hidden text-[11px] mt-1 mb-0"></p>
-                    </div>
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Keterangan</label>
-                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="file-text" class="w-3.5 h-3.5"></i></div>
-                        <input type="text" name="judul" id="ek_judul" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200"></div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Karyawan <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user" class="w-3.5 h-3.5"></i></div>
-                            <select name="karyawan_id" id="ek_karyawan" required class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                @foreach($hostList as $h)<option value="{{ $h->id }}">{{ $h->nama_lengkap }}</option>@endforeach
-                            </select></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="tanggal" id="ek_tanggal" required class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tag" class="w-3.5 h-3.5"></i></div>
-                            <select name="jenis" id="ek_jenis" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="konten">Konten</option>
-                                <option value="bonus_fyp">Bonus FYP</option>
-                                <option value="tema_konten">Tema Konten</option>
-                                <option value="tip_ga">Tip Giveaway</option>
-                            </select></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Status <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></div>
-                            <select name="status" id="ek_status" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="disetujui">Disetujui</option>
-                                <option value="pending">Pending</option>
-                                <option value="ditolak">Ditolak</option>
-                            </select></div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Jumlah <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="jumlah" id="ek_jumlah" min="1" required class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Views</label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="eye" class="w-3.5 h-3.5"></i></div>
-                            <input type="number" name="views" id="ek_views" min="0" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nominal Satuan <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="banknote" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="nominal_satuan" id="ek_nominal" required class="money w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                    </div>
-
-                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Perubahan</span></button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL ATUR TIER MINIMAL VIEWS & BONUS FYP -->
-<div class="modal fade" id="modalAturFyp" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 680px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white bg-amber-600">
-                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Pengaturan Tier Minimal Views &amp; Bonus FYP</h5>
-                        <p class="text-[11px] text-slate-500 mb-0">Atur batas minimal views dan nominal bonus tiap tingkatan FYP secara dinamis</p>
-                    </div>
-                </div>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="modal-body p-5 bg-white">
-                <form action="{{ route('host-live.konten.fyp-tiers.save') }}" method="POST" class="space-y-4">
-                    @csrf
-                    <div class="rounded-xl border border-slate-200 overflow-hidden">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
-                                    <th class="py-2 px-3">Nama Tier</th>
-                                    <th class="py-2 px-3 w-36">Min. Views</th>
-                                    <th class="py-2 px-3 w-40">Nominal Bonus (Rp)</th>
-                                    <th class="py-2 px-3 text-center w-20">Aktif</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 text-xs">
-                                @foreach($fypTiers as $tier)
-                                <tr>
-                                    <td class="py-2 px-3">
-                                        <input type="text" name="tiers[{{ $tier->id }}][nama_aturan]" value="{{ $tier->nama_aturan }}" required
-                                               class="w-full h-[34px] px-2.5 text-xs font-semibold rounded-lg border border-slate-200">
-                                    </td>
-                                    <td class="py-2 px-3">
-                                        <input type="number" name="tiers[{{ $tier->id }}][min_views]" value="{{ $tier->min_views }}" min="1" required
-                                               class="w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200">
-                                    </td>
-                                    <td class="py-2 px-3">
-                                        <input type="text" name="tiers[{{ $tier->id }}][nominal]" value="{{ $tier->nominal }}" required
-                                               class="money w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200">
-                                    </td>
-                                    <td class="py-2 px-3 text-center">
-                                        <input type="checkbox" name="tiers[{{ $tier->id }}][is_aktif]" value="1" @checked($tier->is_aktif)
-                                               class="w-4 h-4 rounded border-slate-300 text-pink-600 focus:ring-pink-500 cursor-pointer">
-                                    </td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
-                        <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                            <i data-lucide="plus-circle" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                            <span>Tambah Tier FYP Baru <span class="text-slate-400 font-normal">(Opsional)</span></span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <input type="text" name="new_nama_aturan" placeholder="Nama Tier (mis. FYP > 250K)"
-                                   class="h-[34px] px-2.5 text-xs rounded-lg border border-slate-200 bg-white">
-                            <input type="number" name="new_min_views" min="1" placeholder="Min. Views (mis. 250000)"
-                                   class="h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
-                            <input type="text" name="new_nominal" placeholder="Nominal Bonus (Rp)"
-                                   class="money h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};">
-                            <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tier FYP</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- MODAL GENERATE BONUS FYP BY LINK -->
-<div class="modal fade" id="modalSyncFyp" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white bg-emerald-600">
-                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Generate Bonus FYP By Link</h5>
-                        <p class="text-[11px] text-slate-500 mb-0">Cek views terbaru semua link konten &amp; bayar selisih tier FYP</p>
-                    </div>
-                </div>
-                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="modal-body p-5 bg-white">
-                <form action="{{ route('host-live.konten.sync-fyp') }}" method="POST" class="space-y-3 v2-validate" novalidate>
-                    @csrf
-                    <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5 text-[11px] text-slate-600">
-                        Sistem akan memeriksa link konten pada rentang tanggal upload di bawah, memperbarui views via scraper, lalu menghitung selisih tier FYP (<strong>≥50K</strong>, <strong>≥100K</strong>, <strong>≥1JT</strong>) tanpa dobel bayar.
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Upload Dari <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="tanggal_dari" value="{{ $tanggalDari }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Upload Sampai <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="tanggal_sampai" value="{{ $tanggalSampai }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
-                    </div>
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Catat Bonus FYP ke Tanggal / Periode</label>
-                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i></div>
-                        <input type="text" name="tanggal_bonus" value="{{ $tanggalSampai }}" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        <p class="text-[10.5px] text-slate-400 mt-1 mb-0">Contoh: jika cek ulang video November pada bulan Desember, isi tanggal Desember agar bonus masuk payroll Desember.</p>
-                    </div>
-                    <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
-                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Cek Views &amp; Generate FYP</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
 <!-- MODAL PREVIEW BUKTI SCREENSHOT -->
 <div class="modal fade" id="modalBuktiLive" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
@@ -936,95 +422,5 @@
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAddReport'), { backdrop: 'static', keyboard: false }).show();
     });
 
-    async function fetchVideoMetaToFields(url, { statusEl, btn, labelEl, judulEl, viewsEl, platformEl }) {
-        url = (url || '').trim();
-        if (!url) {
-            statusEl.removeClass('hidden text-emerald-600 text-amber-600').addClass('text-rose-600').text('Masukkan URL video terlebih dahulu.');
-            return;
-        }
-        btn.prop('disabled', true);
-        labelEl.text('Mengambil...');
-        statusEl.removeClass('hidden text-emerald-600 text-rose-600').addClass('text-slate-500').text('Mengambil metadata video dari link...');
-
-        try {
-            const res = await fetch('{{ route('host-live.konten.fetch-meta') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify({ url }),
-            });
-            const json = await res.json();
-            if (!res.ok || !json.ok) {
-                statusEl.removeClass('text-slate-500 text-emerald-600').addClass('text-amber-600').text(json.error || 'Metadata tidak terbaca otomatis, silakan isi judul & views manual.');
-                if (json.platform) platformEl.val(json.platform);
-                return;
-            }
-            if (json.title) judulEl.val(json.title);
-            if (json.views && Number(json.views) > 0) viewsEl.val(json.views);
-            if (json.platform) platformEl.val(json.platform);
-
-            const infoParts = [];
-            if (json.platform) infoParts.push(json.platform.toUpperCase());
-            if (json.author) infoParts.push(json.author);
-            if (Number(json.views) > 0) {
-                infoParts.push(Number(json.views).toLocaleString('id-ID') + ' views');
-                statusEl.removeClass('text-slate-500 text-amber-600 text-rose-600').addClass('text-emerald-600')
-                    .text('Berhasil diambil (' + infoParts.join(' · ') + ').');
-            } else {
-                statusEl.removeClass('text-slate-500 text-emerald-600 text-rose-600').addClass('text-amber-600')
-                    .text('Judul diambil (' + (infoParts.join(' · ') || json.source) + '), views belum terbaca — silakan isi manual.');
-            }
-        } catch (err) {
-            statusEl.removeClass('text-slate-500 text-emerald-600').addClass('text-rose-600').text('Gagal menghubungi server: ' + err.message);
-        } finally {
-            btn.prop('disabled', false);
-            labelEl.text('Ambil Info');
-        }
-    }
-
-    $('#btnFetchKontenMeta').on('click', function () {
-        fetchVideoMetaToFields($('#kontenLinkInput').val(), {
-            statusEl: $('#kontenMetaStatus'),
-            btn: $(this),
-            labelEl: $('#btnFetchMetaLabel'),
-            judulEl: $('#kontenJudulInput'),
-            viewsEl: $('#kontenViewsInput'),
-            platformEl: $('#kontenPlatformInput'),
-        });
-    });
-
-    $('#btnFetchEditKontenMeta').on('click', function () {
-        fetchVideoMetaToFields($('#ek_link').val(), {
-            statusEl: $('#ek_meta_status'),
-            btn: $(this),
-            labelEl: $('#btnFetchEditMetaLabel'),
-            judulEl: $('#ek_judul'),
-            viewsEl: $('#ek_views'),
-            platformEl: $('#ek_platform'),
-        });
-    });
-
-    $(document).on('click', '.btnEditKonten', function () {
-        const d = $(this).data();
-        $('#formEditKonten').attr('action', '/operasional/host-live/konten/' + d.id);
-        $('#ek_karyawan').val(d.karyawan).trigger('change');
-        const ekTgl = document.getElementById('ek_tanggal');
-        if (ekTgl?._flatpickr) ekTgl._flatpickr.setDate(d.tanggal, true);
-        else $('#ek_tanggal').val(d.tanggal);
-        $('#ek_jenis').val(d.jenis).trigger('change');
-        $('#ek_status').val(d.status).trigger('change');
-        $('#ek_jumlah').val(d.jumlah);
-        $('#ek_views').val(d.views);
-        $('#ek_nominal').val(d.nominal).trigger('input');
-        $('#ek_judul').val(d.judul || '');
-        $('#ek_link').val(d.link || '');
-        $('#ek_platform').val(d.platform || '');
-        $('#ek_meta_status').addClass('hidden').text('');
-        window.TweelyForm?.clearAll('#formEditKonten');
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditKonten'), { backdrop: 'static', keyboard: false }).show();
-    });
 </script>
 @endpush

@@ -170,94 +170,71 @@
     @endif
 
     <!-- 4. TABEL INDIKATOR KPI -->
-    <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div class="px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2"
-             style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-            <div class="flex items-center gap-2">
-                <i data-lucide="layers" class="w-4 h-4 text-white/90"></i>
-                <span class="text-xs sm:text-sm font-bold tracking-tight">Daftar Indikator KPI</span>
-            </div>
-            <div class="flex items-center gap-2">
-                @if(!$isBobotPas)
-                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-200/40 text-amber-100 text-[10.5px] font-semibold">
-                        <i data-lucide="alert-triangle" class="w-3 h-3"></i>
-                        <span>Total bobot {{ rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.') }}% (ideal 100%)</span>
-                    </span>
-                @endif
-                <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[10.5px] font-mono-num font-bold">
-                    {{ $totalIndikator }} Indikator
-                </span>
-            </div>
-        </div>
-
+    <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
                 <thead>
-                    <tr class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/90 border-b border-slate-200/70">
-                        <th class="py-3 px-4 text-center w-12">No</th>
-                        <th class="py-3 px-4">Nama Indikator</th>
-                        <th class="py-3 px-3 text-center w-28">Bobot</th>
-                        <th class="py-3 px-3 text-center w-36">Target</th>
-                        <th class="py-3 px-3 text-center w-28">Batas Skor</th>
-                        <th class="py-3 px-3 text-center w-44">Sumber Data</th>
-                        <th class="py-3 px-3 text-center w-28">Status</th>
-                        <th class="py-3 px-4 text-center w-24">Aksi</th>
+                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
+                        <th colspan="8" class="px-3.5 py-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold flex items-center gap-2">
+                                    <i data-lucide="layers" class="w-3.5 h-3.5 text-white/85"></i>
+                                    Daftar Indikator KPI
+                                </span>
+                                <span class="text-[11px] font-mono-num text-white/85">{{ $totalIndikator }} Indikator</span>
+                            </div>
+                        </th>
+                    </tr>
+                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
+                        <th class="py-2 px-3 text-center w-12">No</th>
+                        <th class="py-2 px-3">Nama Indikator</th>
+                        <th class="py-2 px-3 text-center w-24">Bobot</th>
+                        <th class="py-2 px-3 text-center w-32">Target</th>
+                        <th class="py-2 px-3 text-center w-28">Batas Skor</th>
+                        <th class="py-2 px-3 text-center w-40">Sumber Data</th>
+                        <th class="py-2 px-3 text-center w-24">Status</th>
+                        <th class="py-2 px-3 text-center w-24">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse($template->items as $idx => $it)
                         @php
                             $bobotVal = rtrim(rtrim(number_format((float)$it->bobot, 1, '.', ''), '0'), '.');
                             $targetVal = rtrim(rtrim(number_format((float)$it->target, 2, '.', ''), '0'), '.');
                         @endphp
-                        <tr class="group hover:bg-slate-50/80 transition {{ !$it->is_aktif ? 'opacity-55 bg-slate-50/40' : '' }}">
-                            <td class="py-3 px-4 text-center">
-                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-600 font-mono-num text-[11px] font-bold">
-                                    {{ $idx + 1 }}
-                                </span>
+                        <tr class="hover:bg-slate-50/80 transition {{ !$it->is_aktif ? 'opacity-55 bg-slate-50/40' : '' }}">
+                            <td class="py-2 px-3 text-center font-mono-num text-slate-500 font-semibold">{{ $idx + 1 }}</td>
+                            <td class="py-2 px-3 font-semibold text-slate-800">{{ $it->nama_indikator }}</td>
+                            <td class="py-2 px-3 text-center font-mono-num font-bold text-slate-900">{{ $bobotVal }}%</td>
+                            <td class="py-2 px-3 text-center font-mono-num text-slate-700">
+                                <span class="font-bold {{ $it->jenis_target === 'maksimal' ? 'text-rose-600' : 'text-emerald-600' }}">{{ $it->jenis_target === 'maksimal' ? '≤' : '≥' }}</span>
+                                <span class="font-bold">{{ $targetVal }}</span>
+                                <span class="text-slate-500">{{ $it->satuan }}</span>
                             </td>
-                            <td class="py-3 px-4">
-                                <div class="font-bold text-slate-800 text-[12.5px]">{{ $it->nama_indikator }}</div>
-                            </td>
-                            <td class="py-3 px-3 text-center">
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 font-mono-num font-black text-xs">
-                                    {{ $bobotVal }}%
-                                </span>
-                            </td>
-                            <td class="py-3 px-3 text-center font-mono-num">
-                                <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-700">
-                                    <span class="font-black text-[11px] {{ $it->jenis_target === 'maksimal' ? 'text-rose-600' : 'text-emerald-600' }}">
-                                        {{ $it->jenis_target === 'maksimal' ? '≤' : '≥' }}
-                                    </span>
-                                    <span class="font-bold">{{ $targetVal }}</span>
-                                    <span class="text-slate-500 text-[11px]">{{ $it->satuan }}</span>
-                                </div>
-                            </td>
-                            <td class="py-3 px-3 text-center">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold {{ $it->batas_skor === 'unlimited' ? 'bg-violet-50 text-violet-700 border border-violet-200/70' : 'bg-slate-100 text-slate-600' }}">
+                            <td class="py-2 px-3 text-center">
+                                <span class="px-2 py-0.5 rounded text-[10.5px] font-semibold {{ $it->batas_skor === 'unlimited' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600' }}">
                                     {{ $it->batas_skor === 'unlimited' ? 'Unlimited' : 'Max 100' }}
                                 </span>
                             </td>
-                            <td class="py-3 px-3 text-center">
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold {{ $it->sumber_data === 'manual' ? 'bg-slate-100 text-slate-600' : 'bg-sky-50 text-sky-700 border border-sky-200/70' }}">
+                            <td class="py-2 px-3 text-center">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold {{ $it->sumber_data === 'manual' ? 'bg-slate-100 text-slate-600' : 'bg-sky-50 text-sky-700' }}">
                                     <i data-lucide="{{ $it->sumber_data === 'manual' ? 'edit-3' : 'cpu' }}" class="w-3 h-3"></i>
                                     <span>{{ $sumberLabels[$it->sumber_data] ?? $it->sumber_data }}</span>
                                 </span>
                             </td>
-                            <td class="py-3 px-3 text-center">
+                            <td class="py-2 px-3 text-center">
                                 <form action="{{ route('kpi.items.toggle', $it) }}" method="POST" class="inline-flex m-0 p-0">
                                     @csrf
                                     <button type="submit" title="Klik untuk ubah status"
-                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold cursor-pointer transition {{ $it->is_aktif ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200' }}">
-                                        <span class="w-1.5 h-1.5 rounded-full {{ $it->is_aktif ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
-                                        <span>{{ $it->is_aktif ? 'Aktif' : 'Nonaktif' }}</span>
+                                            class="px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer transition {{ $it->is_aktif ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-200 text-slate-600 hover:bg-slate-300' }}">
+                                        {{ $it->is_aktif ? 'Aktif' : 'Nonaktif' }}
                                     </button>
                                 </form>
                             </td>
-                            <td class="py-3 px-4 text-center">
-                                <div class="inline-flex items-center gap-1.5">
+                            <td class="py-2 px-3 text-center">
+                                <div class="inline-flex items-center gap-1">
                                     <button type="button"
-                                            class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/60 text-amber-600 inline-flex items-center justify-center cursor-pointer transition btnEditKpiItem"
+                                            class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer transition btnEditKpiItem"
                                             title="Edit Indikator"
                                             data-action="{{ route('kpi.items.update', $it) }}"
                                             data-nama="{{ $it->nama_indikator }}"
@@ -273,7 +250,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" title="Hapus Indikator"
-                                                class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200/60 text-rose-600 inline-flex items-center justify-center cursor-pointer transition">
+                                                class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer transition">
                                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                         </button>
                                     </form>
@@ -282,14 +259,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center">
-                                <div class="inline-flex flex-col items-center gap-2 text-slate-400">
-                                    <div class="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center">
-                                        <i data-lucide="inbox" class="w-5 h-5"></i>
-                                    </div>
-                                    <span class="text-xs font-semibold text-slate-500">Belum ada indikator KPI untuk jabatan ini</span>
-                                    <span class="text-[11px]">Klik tombol <strong>Tambah Indikator</strong> di pojok kanan atas untuk mulai menambahkan.</span>
-                                </div>
+                            <td colspan="8" class="py-8 text-center text-slate-400 text-xs">
+                                Belum ada indikator KPI untuk jabatan ini. Klik <strong>Tambah Indikator</strong> untuk menambahkan.
                             </td>
                         </tr>
                     @endforelse
@@ -297,16 +268,14 @@
                 @if($totalIndikator > 0)
                     <tfoot>
                         <tr class="bg-slate-50/90 border-t border-slate-200/80 text-xs">
-                            <td colspan="2" class="py-3 px-4 font-bold text-slate-700 text-right uppercase tracking-wider text-[10.5px]">
+                            <td colspan="2" class="py-2.5 px-3 font-bold text-slate-700 text-right uppercase tracking-wider text-[10.5px]">
                                 Total Bobot Aktif
                             </td>
-                            <td class="py-3 px-3 text-center">
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg font-mono-num font-black text-xs {{ $isBobotPas ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
-                                    {{ rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.') }}%
-                                </span>
+                            <td class="py-2.5 px-3 text-center font-mono-num font-black {{ $isBobotPas ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.') }}%
                             </td>
-                            <td colspan="5" class="py-3 px-4 text-[11px] text-slate-500">
-                                {{ $aktifCount }} indikator aktif dari total {{ $totalIndikator }} indikator terdaftar
+                            <td colspan="5" class="py-2.5 px-3 text-[11px] text-slate-500">
+                                {{ $aktifCount }} indikator aktif dari total {{ $totalIndikator }} indikator
                             </td>
                         </tr>
                     </tfoot>

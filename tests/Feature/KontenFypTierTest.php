@@ -52,7 +52,7 @@ class KontenFypTierTest extends TestCase
             ])
             ->assertSessionHas('success');
 
-        $this->assertSame(2, KontenGaRecord::where('jenis', 'konten')->where('link_konten', $link)->count());
+        $this->assertSame(1, KontenGaRecord::where('jenis', 'konten')->where('link_konten', $link)->count());
         $this->assertSame(25000, (int) KontenGaRecord::where('karyawan_id', $k1->id)->where('jenis', 'bonus_fyp')->sum('total_nominal'));
         $this->assertSame(25000, (int) KontenGaRecord::where('karyawan_id', $k2->id)->where('jenis', 'bonus_fyp')->sum('total_nominal'));
 
@@ -70,7 +70,7 @@ class KontenFypTierTest extends TestCase
             ])
             ->assertSessionHas('success');
 
-        $this->assertSame(2, KontenGaRecord::where('jenis', 'konten')->where('link_konten', $link)->count());
+        $this->assertSame(1, KontenGaRecord::where('jenis', 'konten')->where('link_konten', $link)->count());
         $this->assertSame(150000, (int) KontenGaRecord::where('karyawan_id', $k1->id)->where('jenis', 'konten')->value('views'));
         $this->assertSame(100000, (int) KontenGaRecord::where('karyawan_id', $k1->id)->where('jenis', 'bonus_fyp')->sum('total_nominal'));
         $this->assertSame(100000, (int) KontenGaRecord::where('karyawan_id', $k2->id)->where('jenis', 'bonus_fyp')->sum('total_nominal'));

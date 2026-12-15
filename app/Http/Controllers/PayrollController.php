@@ -25,6 +25,7 @@ use App\Models\WarehouseDendaItem;
 use App\Support\CcWeeklyCalculator;
 use App\Support\Money;
 use App\Support\Policy;
+use App\Support\StaffAlphaResolver;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -35,6 +36,42 @@ use Illuminate\Support\Facades\DB;
 class PayrollController extends Controller
 {
     public function index(Request $request)
+    {
+        return view('payroll.index', $this->buildPayrollIndexData($request));
+    }
+
+    public function cetakRekap(Request $request)
+    {
+        $data = $this->buildPayrollIndexData($request);
+        $data['setting'] = PengaturanPerusahaan::first();
+
+        return view('payroll.cetak', $data);
+    }
+
+    public function cetakSlipMassal(Request $request)
+    {
+        $data = $this->buildPayrollIndexData($request);
+        $kategori = (string) $request->query('kategori', '');
+        $slips = $data['slips']->when($kategori !== '', function ($col) use ($kategori) {
+            return match ($kategori) {
+                'manajemen' => $col->filter(fn ($s) => $s->karyawan && !$s->karyawan->isContentCreator() && !$s->karyawan->isHostLive())->values(),
+                'cc' => $col->filter(fn ($s) => $s->karyawan?->isContentCreator())->values(),
+                'host' => $col->filter(fn ($s) => $s->karyawan?->isHostLive())->values(),
+                default => $col,
+            };
+        });
+
+        return view('payroll.cetak_slip_massal', [
+            'slips' => $slips,
+            'bulan' => $data['bulan'],
+            'mode' => $data['mode'],
+            'kategori' => $kategori,
+            'period' => $data['period'],
+            'setting' => PengaturanPerusahaan::first(),
+        ]);
+    }
+
+    private function buildPayrollIndexData(Request $request): array
     {
         $bulan = $request->query('bulan', now()->format('Y-m'));
         $tab = $request->query('tab', 'slip');
@@ -71,12 +108,19 @@ class PayrollController extends Controller
         $masterTunjangan = MasterTunjangan::orderBy('id')->get();
         $gajiTunjanganMap = GajiKaryawanTunjangan::with('masterTunjangan')->get()->groupBy('karyawan_id');
 
-        return view('payroll.index', compact(
+        $categoryTables = collect([
+            $this->buildCategoryTable('manajemen', 'Manajemen / Staff Kantor', 'Bulanan', $slips->filter(fn ($s) => $s->karyawan && !$s->karyawan->isContentCreator() && !$s->karyawan->isHostLive())->values(), true),
+            $this->buildCategoryTable('cc', 'Content Creator', 'Bulanan + Target Mingguan', $slips->filter(fn ($s) => $s->karyawan?->isContentCreator())->values(), true),
+            $this->buildCategoryTable('host', 'Host Live', 'Per Shift Live', $slips->filter(fn ($s) => $s->karyawan?->isHostLive())->values(), false),
+        ]);
+
+        return compact(
             'bulan',
             'tab',
             'mode',
             'period',
             'slips',
+            'categoryTables',
             'gajiMaster',
             'karyawanList',
             'stats',
@@ -84,7 +128,34 @@ class PayrollController extends Controller
             'modePembagi',
             'masterTunjangan',
             'gajiTunjanganMap'
-        ));
+        );
+    }
+
+    private function buildCategoryTable(string $key, string $title, string $badge, \Illuminate\Support\Collection $slips, bool $includeGp): array
+    {
+        $pendapatanCols = [];
+        $potonganCols = [];
+
+        foreach ($slips as $s) {
+            foreach ($s->items as $it) {
+                $kode = $it->kode ?: $it->nama_item;
+                if ($it->tipe === 'pendapatan') {
+                    $pendapatanCols[$kode] = $it->nama_item;
+                } elseif ($it->tipe === 'potongan') {
+                    $potonganCols[$kode] = $it->nama_item;
+                }
+            }
+        }
+
+        return [
+            'key' => $key,
+            'title' => $title,
+            'badge' => $badge,
+            'slips' => $slips,
+            'include_gp' => $includeGp,
+            'pendapatan_cols' => $pendapatanCols,
+            'potongan_cols' => $potonganCols,
+        ];
     }
 
     public function storeGajiKaryawan(Request $request)
@@ -228,6 +299,9 @@ class PayrollController extends Controller
                 $karyawanList->filter->isContentCreator()->pluck('id')
             );
             $ccTargetMinggu = $ccEval['target_minggu'];
+            $missingStaffAlpha = Policy::get('payroll_auto_alpha_staff', true)
+                ? StaffAlphaResolver::missingWorkdays($karyawanList->filter->isStaffReguler(), $start, $end)
+                : [];
 
             foreach ($karyawanList as $kar) {
                 $existingSlip = SlipGaji::where('payroll_period_id', $period->id)
@@ -236,6 +310,24 @@ class PayrollController extends Controller
 
                 if ($existingSlip && $existingSlip->status === 'final') {
                     continue;
+                }
+
+                if ($kar->isStaffReguler() && !empty($missingStaffAlpha[$kar->id])) {
+                    foreach ($missingStaffAlpha[$kar->id] as $tglStr => $info) {
+                        Presensi::firstOrCreate(
+                            [
+                                'karyawan_id' => $kar->id,
+                                'tanggal' => $tglStr,
+                            ],
+                            [
+                                'status' => 'alpha',
+                                'jam_kerja_id' => $info['jam_kerja_id'],
+                                'menit_telat' => 0,
+                                'menit_lembur' => 0,
+                                'keterangan' => 'Alpha otomatis (generate gaji)',
+                            ]
+                        );
+                    }
                 }
 
                 $items = [];
@@ -503,20 +595,36 @@ class PayrollController extends Controller
                     }
                 }
 
-                $bonusKontenGa = (int) KontenGaRecord::where('karyawan_id', $kar->id)
+                $kontenGaRows = KontenGaRecord::where('karyawan_id', $kar->id)
                     ->where('periode_bulan', $bulan)
                     ->where('status', 'disetujui')
-                    ->sum('total_nominal');
-                if ($bonusKontenGa > 0) {
-                    $pendapatanLain += $bonusKontenGa;
+                    ->get()
+                    ->groupBy('jenis');
+
+                $kontenMeta = [
+                    'konten' => ['kode' => 'BNS-KONTEN', 'nama' => 'Bonus Konten'],
+                    'bonus_fyp' => ['kode' => 'BNS-FYP', 'nama' => 'Bonus FYP (Views)'],
+                    'bonus_likes' => ['kode' => 'BNS-LIKES', 'nama' => 'Bonus Likes (CC)'],
+                    'tema_konten' => ['kode' => 'BNS-TEMA', 'nama' => 'Bonus Tema Konten'],
+                    'tip_ga' => ['kode' => 'TIP-GA', 'nama' => 'Tip Giveaway'],
+                ];
+
+                foreach ($kontenGaRows as $jenisKey => $rowsJenis) {
+                    $subJenis = (int) $rowsJenis->sum('total_nominal');
+                    if ($subJenis <= 0) {
+                        continue;
+                    }
+                    $qtyJenis = (int) $rowsJenis->sum('jumlah');
+                    $meta = $kontenMeta[$jenisKey] ?? ['kode' => 'BNS-' . strtoupper($jenisKey), 'nama' => ucfirst(str_replace('_', ' ', $jenisKey))];
+                    $pendapatanLain += $subJenis;
                     $items[] = [
                         'tipe' => 'pendapatan',
-                        'kode' => 'BNS-KONTEN-GA',
-                        'nama_item' => 'Bonus Konten, FYP & Tip GA',
-                        'qty' => 1,
-                        'nominal_satuan' => $bonusKontenGa,
-                        'subtotal' => $bonusKontenGa,
-                        'keterangan' => "Periode {$bulan}",
+                        'kode' => $meta['kode'],
+                        'nama_item' => $meta['nama'],
+                        'qty' => max(1, $qtyJenis),
+                        'nominal_satuan' => $qtyJenis > 0 ? (int) round($subJenis / $qtyJenis) : $subJenis,
+                        'subtotal' => $subJenis,
+                        'keterangan' => "{$rowsJenis->count()} record ({$bulan})",
                     ];
                 }
 
@@ -616,5 +724,315 @@ class PayrollController extends Controller
         $filename = 'Slip-Gaji-' . ($slip->karyawan->nik ?? $slip->karyawan_id) . '-' . $slip->period->kode_periode . '.pdf';
 
         return $pdf->stream($filename);
+    }
+
+    public function komponenDetail(Request $request, SlipGaji $slip)
+    {
+        $slip->load(['period', 'karyawan', 'items']);
+        $kode = (string) $request->query('kode', '');
+        $bulan = $slip->period->kode_periode;
+        $start = Carbon::parse($bulan . '-01')->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+        $karId = $slip->karyawan_id;
+        $karName = $slip->karyawan->nama_lengkap ?? '-';
+
+        $item = $slip->items->first(fn ($it) => ($it->kode ?: $it->nama_item) === $kode);
+        $title = $kode === 'GAJI-POKOK' ? 'Gaji Pokok' : ($item?->nama_item ?? $kode);
+        $subtitle = "{$karName} · Periode {$bulan}";
+        $summary = $item ? ($item->keterangan ?: '') : '';
+        $columns = ['Item', 'Keterangan', 'Nominal'];
+        $rows = [];
+
+        if ($kode === 'GAJI-POKOK') {
+            $gk = GajiKaryawan::where('karyawan_id', $karId)->first();
+            $columns = ['Komponen', 'Status', 'Nominal'];
+            $rows[] = [
+                'Gaji Pokok Bulanan',
+                $gk?->berlaku_mulai ? ('Berlaku mulai ' . Carbon::parse($gk->berlaku_mulai)->format('d/m/Y')) : 'Master Gaji Aktif',
+                'Rp ' . number_format((int) $slip->gaji_pokok, 0, ',', '.'),
+            ];
+            $summary = 'Gaji pokok dasar sebelum tunjangan & potongan.';
+        } elseif ($kode === 'POT-ABSEN') {
+            $columns = ['Tanggal / Periode', 'Jenis Ketidakhadiran', 'Status / Keterangan', 'Potongan'];
+            $tarif = (int) ($item?->nominal_satuan ?? 0);
+            $alphas = Presensi::where('karyawan_id', $karId)
+                ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                ->where('status', 'alpha')
+                ->orderBy('tanggal')
+                ->get();
+            foreach ($alphas as $al) {
+                $rows[] = [
+                    $al->tanggal->translatedFormat('D, d M Y'),
+                    'Alpha (Tanpa Keterangan)',
+                    $al->keterangan ?: '-',
+                    '-Rp ' . number_format($tarif, 0, ',', '.'),
+                ];
+            }
+            $batasSakitBebas = Policy::int('izin_sakit_surat_bebas_potong', 2);
+            $izins = IzinPengajuan::with('masterCuti')
+                ->where('karyawan_id', $karId)
+                ->where('status', 'disetujui')
+                ->whereBetween('tanggal_mulai', [$start->toDateString(), $end->toDateString()])
+                ->orderBy('tanggal_mulai')
+                ->get();
+            foreach ($izins as $iz) {
+                $durasi = ($iz->durasi_tipe === 'setengah_hari') ? 0.5 : max(1, $iz->tanggal_mulai->diffInDays($iz->tanggal_selesai) + 1);
+                $katIzin = $iz->masterCuti?->kategori ?? (in_array($iz->jenis, ['izin', 'sakit'], true) ? $iz->jenis : null);
+                $kenaPotong = ($iz->masterCuti && $iz->masterCuti->potong_gaji) || ($katIzin === 'sakit' && !$iz->ada_surat_dokter);
+                if (!$kenaPotong && !($katIzin === 'sakit' && $iz->ada_surat_dokter)) {
+                    continue;
+                }
+                $labelTgl = $iz->tanggal_mulai->format('d/m/Y') . ($iz->tanggal_selesai->ne($iz->tanggal_mulai) ? ' - ' . $iz->tanggal_selesai->format('d/m/Y') : '');
+                $ket = $iz->masterCuti?->nama ?? ucfirst($iz->jenis);
+                if ($katIzin === 'sakit' && $iz->ada_surat_dokter) {
+                    $ket .= " (Surat Dokter · batas bebas {$batasSakitBebas} hr)";
+                }
+                $rows[] = [
+                    $labelTgl,
+                    ucfirst($katIzin ?? $iz->jenis) . " ({$durasi} hr)",
+                    $ket,
+                    $kenaPotong ? ('-Rp ' . number_format((int) round($durasi * $tarif), 0, ',', '.')) : 'Cek Akumulasi Surat Dokter',
+                ];
+            }
+            $summary = ($item?->keterangan ?? '') . ' · Tarif harian: Rp ' . number_format($tarif, 0, ',', '.');
+        } elseif (in_array($kode, ['POT-CC', 'CC-LEBIH'], true)) {
+            $columns = ['Minggu / Tanggal', 'Hadir', 'Target', 'Selisih', 'Tarif / Hari', 'Nominal'];
+            $ccEval = CcWeeklyCalculator::evaluateMonth($start->copy()->startOfDay(), $end->copy()->endOfDay(), [$karId]);
+            $mingguan = $ccEval['by_karyawan'][$karId]['mingguan'] ?? [];
+            $tarif = (int) ($item?->nominal_satuan ?? 0);
+            $isKurang = $kode === 'POT-CC';
+            $tarifLabel = ($isKurang ? '-Rp ' : '+Rp ') . number_format($tarif, 0, ',', '.') . '/hr';
+
+            foreach ($ccEval['weeks'] as $idx => $w) {
+                $m = $mingguan[$idx] ?? null;
+                if (!$m || $m['selisih'] === null) {
+                    continue;
+                }
+                if ($isKurang && $m['selisih'] >= 0) {
+                    continue;
+                }
+                if (!$isKurang && $m['selisih'] <= 0) {
+                    continue;
+                }
+                $hariSelisih = abs((int) $m['selisih']);
+                $nom = $hariSelisih * $tarif;
+                $rows[] = [
+                    $w['label'],
+                    $m['hadir'] . ' hr',
+                    $m['target'] . ' hr',
+                    ($m['selisih'] > 0 ? '+' : '') . $m['selisih'] . ' hr',
+                    $tarifLabel,
+                    ($isKurang ? '-Rp ' : '+Rp ') . number_format($nom, 0, ',', '.'),
+                ];
+
+                $hadirDates = Presensi::where('karyawan_id', $karId)
+                    ->whereBetween('tanggal', [$w['start']->toDateString(), $w['end']->toDateString()])
+                    ->whereIn('status', ['hadir', 'setengah_hari'])
+                    ->orderBy('tanggal')
+                    ->get();
+                foreach ($hadirDates as $hd) {
+                    $rows[] = [
+                        '↳ ' . $hd->tanggal->translatedFormat('D, d M Y'),
+                        strtoupper((string) $hd->status),
+                        '-',
+                        '-',
+                        ($hd->jam_masuk ? substr((string) $hd->jam_masuk, 0, 5) : '--:--') . ' - ' . ($hd->jam_pulang ? substr((string) $hd->jam_pulang, 0, 5) : '--:--'),
+                        '(Hadir)',
+                    ];
+                }
+            }
+            $summary = "Target: {$ccEval['target_minggu']} hr/minggu · Tarif/hari: Rp " . number_format($tarif, 0, ',', '.') . " · Mode: {$ccEval['parsial_mode']}";
+        } elseif ($kode === 'POT-POIN') {
+            $columns = ['Tanggal', 'Pelanggaran / Sumber', 'Poin / Durasi', 'Potongan', 'Keterangan'];
+            $nps = NegativePoint::with('masterPelanggaran')
+                ->where('karyawan_id', $karId)
+                ->where('periode_bulan', $bulan)
+                ->orderBy('tanggal')
+                ->get();
+            $totalPoinSum = 0;
+            $totalRpSum = 0;
+            $hasTelatSummary = false;
+
+            foreach ($nps as $np) {
+                $totalPoinSum += (int) $np->poin;
+                $totalRpSum += (int) $np->nilai_rupiah;
+                $rows[] = [
+                    $np->tanggal?->translatedFormat('D, d M Y') ?? '-',
+                    $np->masterPelanggaran?->nama ?? $np->sumber ?? '-',
+                    $np->poin . ' poin',
+                    '-Rp ' . number_format((int) $np->nilai_rupiah, 0, ',', '.'),
+                    $np->keterangan ?? '-',
+                ];
+
+                if ($np->sumber === 'otomatis_telat') {
+                    $hasTelatSummary = true;
+                    if ($slip->karyawan?->isHostLive()) {
+                        $lateSessions = HostLiveSession::where('karyawan_id', $karId)
+                            ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                            ->where('menit_telat', '>', 0)
+                            ->orderBy('tanggal')
+                            ->get();
+                        foreach ($lateSessions as $ls) {
+                            $rows[] = [
+                                '↳ ' . ($ls->tanggal?->translatedFormat('D, d M Y') ?? '-'),
+                                'Rincian Telat Host (' . strtoupper((string) $ls->platform) . ')',
+                                $ls->menit_telat . ' menit',
+                                '(Akumulasi)',
+                                'Check-in ' . ($ls->jam_checkin?->format('H:i') ?? '-'),
+                            ];
+                        }
+                    } else {
+                        $latePresensi = Presensi::where('karyawan_id', $karId)
+                            ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                            ->where('menit_telat', '>', 0)
+                            ->orderBy('tanggal')
+                            ->get();
+                        foreach ($latePresensi as $lp) {
+                            $rows[] = [
+                                '↳ ' . ($lp->tanggal?->translatedFormat('D, d M Y') ?? '-'),
+                                'Rincian Telat Harian',
+                                $lp->menit_telat . ' menit',
+                                '(Akumulasi)',
+                                'Jam masuk ' . ($lp->jam_masuk ? substr((string) $lp->jam_masuk, 0, 5) : '-'),
+                            ];
+                        }
+                    }
+                }
+            }
+            $summary = "Total: {$totalPoinSum} poin (-Rp " . number_format($totalRpSum, 0, ',', '.') . ')'
+                . ($hasTelatSummary ? ' · Termasuk rincian tanggal keterlambatan' : '');
+        } elseif ($kode === 'POT-PINJ') {
+            $columns = ['Sumber Potongan', 'Periode / Keterangan', 'Status', 'Nominal'];
+            $cicilans = PinjamanCicilan::with('pinjaman')
+                ->where('periode_bulan', $bulan)
+                ->where('status', '!=', 'lunas')
+                ->whereHas('pinjaman', fn ($q) => $q->where('karyawan_id', $karId)->where('status', 'aktif'))
+                ->get();
+            foreach ($cicilans as $c) {
+                $sisa = max(0, (int) $c->nominal - (int) ($c->nominal_terbayar ?? 0));
+                if ($sisa <= 0) {
+                    continue;
+                }
+                $rows[] = [
+                    'Cicilan Terjadwal Ke-' . $c->cicilan_ke,
+                    $c->pinjaman->keterangan ?? 'Kasbon Karyawan',
+                    strtoupper($c->status),
+                    '-Rp ' . number_format($sisa, 0, ',', '.'),
+                ];
+            }
+            $potGajis = \App\Models\PinjamanPembayaran::with('pinjaman')
+                ->where('sumber', 'potong_gaji')
+                ->where('periode_gaji', $bulan)
+                ->whereHas('pinjaman', fn ($q) => $q->where('karyawan_id', $karId))
+                ->get();
+            foreach ($potGajis as $pg) {
+                $rows[] = [
+                    'Generate Potong Gaji (' . ($pg->tanggal_bayar?->format('d/m/Y') ?? '-') . ')',
+                    $pg->keterangan ?? '-',
+                    'LUNAS (Potong Gaji)',
+                    '-Rp ' . number_format((int) $pg->nominal, 0, ',', '.'),
+                ];
+            }
+        } elseif ($kode === 'POT-WH') {
+            $columns = ['Periode', 'Keterangan Denda', 'Nominal'];
+            $whs = WarehouseDendaItem::with('warehouseDenda')
+                ->where('karyawan_id', $karId)
+                ->whereHas('warehouseDenda', fn ($q) => $q->where('periode_bulan', $bulan))
+                ->get();
+            foreach ($whs as $wh) {
+                $rows[] = [
+                    $bulan,
+                    $wh->warehouseDenda->keterangan ?? 'Denda Kolektif Tim Warehouse',
+                    '-Rp ' . number_format((int) $wh->nominal_potongan, 0, ',', '.'),
+                ];
+            }
+        } elseif (str_starts_with($kode, 'HOST-')) {
+            $platform = strtolower(substr($kode, 5));
+            $columns = ['Tanggal', 'Jam Sesi', 'Status', 'Upah Sesi'];
+            $sessions = HostLiveSession::where('karyawan_id', $karId)
+                ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                ->whereRaw('LOWER(platform) = ?', [$platform])
+                ->orderBy('tanggal')
+                ->get();
+            foreach ($sessions as $ss) {
+                $rows[] = [
+                    $ss->tanggal?->translatedFormat('D, d M Y') ?? '-',
+                    ($ss->jam_checkin?->format('H:i') ?? '--:--') . ' - ' . ($ss->jam_checkout?->format('H:i') ?? '--:--'),
+                    ucfirst(str_replace('_', ' ', (string) $ss->status_selesai)),
+                    'Rp ' . number_format((int) $ss->upah_terhitung, 0, ',', '.'),
+                ];
+            }
+        } elseif ($kode === 'INS-LIVE') {
+            $ratePcs = (int) ($item?->nominal_satuan ?? (AturanKompensasi::where('kode', 'BONUS-JUAL-HOST')->where('is_aktif', true)->value('nominal') ?? 100));
+            $columns = ['Tanggal', 'Platform', 'Qty Efektif', 'Tap Layar', 'Nominal Insentif'];
+            $reports = HostLiveReport::where('karyawan_id', $karId)
+                ->where('status', 'disetujui')
+                ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                ->orderBy('tanggal')
+                ->get();
+            foreach ($reports as $rp) {
+                $qtyEf = (float) $rp->qty_efektif;
+                $nom = (int) round($qtyEf * $ratePcs);
+                $rows[] = [
+                    $rp->tanggal?->translatedFormat('D, d M Y') ?? '-',
+                    strtoupper((string) $rp->platform),
+                    rtrim(rtrim(number_format($qtyEf, 2, '.', ''), '0'), '.') . ' pcs',
+                    number_format((int) $rp->tap_layar, 0, ',', '.'),
+                    'Rp ' . number_format($nom, 0, ',', '.'),
+                ];
+            }
+            $summary = ($item?->keterangan ?? '') . ' × Rp ' . number_format($ratePcs, 0, ',', '.') . '/pcs = Rp ' . number_format((int) ($item?->subtotal ?? 0), 0, ',', '.');
+        } elseif (in_array($kode, ['BNS-KONTEN-GA', 'BNS-KONTEN', 'BNS-FYP', 'BNS-LIKES', 'BNS-TEMA', 'TIP-GA'], true)) {
+            $jenisMap = [
+                'BNS-KONTEN' => 'konten',
+                'BNS-FYP' => 'bonus_fyp',
+                'BNS-LIKES' => 'bonus_likes',
+                'BNS-TEMA' => 'tema_konten',
+                'TIP-GA' => 'tip_ga',
+            ];
+            $columns = ['Tanggal', 'Jenis', 'Judul / Link', 'Views / Likes', 'Qty × Satuan', 'Subtotal'];
+            $records = KontenGaRecord::where('karyawan_id', $karId)
+                ->where('periode_bulan', $bulan)
+                ->where('status', 'disetujui')
+                ->when(isset($jenisMap[$kode]), fn ($q) => $q->where('jenis', $jenisMap[$kode]))
+                ->orderBy('tanggal')
+                ->get();
+            foreach ($records as $rc) {
+                $metricInfo = [];
+                if ((int) $rc->views > 0) {
+                    $metricInfo[] = number_format((int) $rc->views, 0, ',', '.') . ' views';
+                }
+                if ((int) ($rc->likes ?? 0) > 0) {
+                    $metricInfo[] = number_format((int) $rc->likes, 0, ',', '.') . ' likes';
+                }
+                $rows[] = [
+                    $rc->tanggal?->translatedFormat('D, d M Y') ?? '-',
+                    strtoupper(str_replace('_', ' ', (string) $rc->jenis)),
+                    $rc->judul_atau_link ?: '-',
+                    $metricInfo ? implode(' · ', $metricInfo) : '-',
+                    (int) $rc->jumlah . ' × Rp ' . number_format((int) $rc->nominal_satuan, 0, ',', '.'),
+                    'Rp ' . number_format((int) $rc->total_nominal, 0, ',', '.'),
+                ];
+            }
+        } else {
+            $matched = $slip->items->filter(fn ($it) => ($it->kode ?: $it->nama_item) === $kode);
+            $columns = ['Komponen', 'Qty × Satuan', 'Keterangan', 'Subtotal'];
+            foreach ($matched as $m) {
+                $rows[] = [
+                    $m->nama_item,
+                    rtrim(rtrim(number_format((float) $m->qty, 2, '.', ''), '0'), '.') . ' × Rp ' . number_format((int) $m->nominal_satuan, 0, ',', '.'),
+                    $m->keterangan ?: '-',
+                    ($m->tipe === 'potongan' ? '-Rp ' : 'Rp ') . number_format((int) $m->subtotal, 0, ',', '.'),
+                ];
+            }
+        }
+
+        return response()->json([
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'summary' => $summary,
+            'columns' => $columns,
+            'rows' => $rows,
+        ]);
     }
 }

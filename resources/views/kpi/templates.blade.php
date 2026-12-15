@@ -85,83 +85,126 @@
         </div>
     </div>
 
-    <!-- 4. DAFTAR JABATAN -->
-    <div id="jabatanGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-        @forelse($templates as $tpl)
+    <!-- 4. DAFTAR JABATAN (FULL WIDTH CARDS) -->
+    <div id="jabatanGrid" class="space-y-3">
+        @php
+            $avatarThemes = [
+                ['bg' => 'bg-pink-50 border-pink-200/80 text-pink-600', 'icon' => 'sparkles'],
+                ['bg' => 'bg-violet-50 border-violet-200/80 text-violet-600', 'icon' => 'award'],
+                ['bg' => 'bg-sky-50 border-sky-200/80 text-sky-600', 'icon' => 'compass'],
+                ['bg' => 'bg-emerald-50 border-emerald-200/80 text-emerald-600', 'icon' => 'star'],
+                ['bg' => 'bg-amber-50 border-amber-200/80 text-amber-600', 'icon' => 'zap'],
+                ['bg' => 'bg-rose-50 border-rose-200/80 text-rose-600', 'icon' => 'heart'],
+            ];
+        @endphp
+        @forelse($templates as $idx => $tpl)
             @php
                 $namaJabatan = $tpl->jabatan->nama_jabatan ?? $tpl->nama_template;
                 $kodeJabatan = $tpl->jabatan->kode_jabatan ?? '-';
-                $aktifCount = $tpl->items->where('is_aktif', true)->count();
+                $aktifItems = $tpl->items->where('is_aktif', true);
+                $aktifCount = $aktifItems->count();
                 $totalCount = $tpl->items->count();
-                $autoCount = $tpl->items->where('is_aktif', true)->where('sumber_data', '!=', 'manual')->count();
-                $totalBobot = (float) $tpl->items->where('is_aktif', true)->sum('bobot');
+                $autoCount = $aktifItems->where('sumber_data', '!=', 'manual')->count();
+                $manualCount = $aktifItems->where('sumber_data', 'manual')->count();
+                $totalBobot = (float) $aktifItems->sum('bobot');
                 $isBobotPas = abs($totalBobot - 100) < 0.01;
+                $bobotText = rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.');
+                $av = $avatarThemes[$idx % count($avatarThemes)];
+                $previewItems = $aktifItems->take(3);
+                $moreCount = max(0, $aktifCount - 3);
             @endphp
-            <div class="jabatan-card group rounded-xl bg-white border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between overflow-hidden"
+            <div class="jabatan-card group rounded-2xl bg-white border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-pink-200 transition-all duration-200 overflow-hidden"
                  data-search="{{ strtolower($namaJabatan . ' ' . $kodeJabatan) }}"
                  data-valid="{{ $isBobotPas ? '1' : '0' }}">
-                <div class="p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-start gap-2.5 min-w-0">
-                            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white shadow-2xs"
-                                 style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-                                <i data-lucide="briefcase" class="w-4 h-4"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <h3 class="text-sm font-bold text-slate-900 truncate" title="{{ $namaJabatan }}">{{ $namaJabatan }}</h3>
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono-num font-bold mt-0.5">
+                <div class="p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+                    <!-- Left: Cute Icon + Jabatan Identity + Indicator Preview Chips -->
+                    <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                        <div class="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 {{ $av['bg'] }}">
+                            <i data-lucide="{{ $av['icon'] }}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight truncate">
+                                    {{ $namaJabatan }}
+                                </h3>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200/70 text-slate-600 text-[10px] font-mono-num font-bold">
                                     {{ $kodeJabatan }}
                                 </span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold {{ $isBobotPas ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bg-amber-50 text-amber-700 border border-amber-200/70' }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $isBobotPas ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                                    {{ $isBobotPas ? 'Siap 100%' : 'Bobot ' . $bobotText . '%' }}
+                                </span>
+                            </div>
+
+                            @if($previewItems->isNotEmpty())
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @foreach($previewItems as $pItem)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200/60 text-[10.5px] text-slate-600">
+                                            <span class="truncate max-w-[160px]">{{ $pItem->nama_indikator }}</span>
+                                            <span class="font-mono-num font-bold text-slate-800">{{ rtrim(rtrim(number_format((float)$pItem->bobot, 1, '.', ''), '0'), '.') }}%</span>
+                                        </span>
+                                    @endforeach
+                                    @if($moreCount > 0)
+                                        <span class="px-2 py-0.5 rounded-lg bg-pink-50 text-pink-600 text-[10.5px] font-bold">
+                                            +{{ $moreCount }} lainnya
+                                        </span>
+                                    @endif
+                                </div>
+                            @else
+                                <p class="text-[11px] text-slate-400 italic mb-0">Belum ada indikator aktif.</p>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Right: Bobot Bar + Cute Stat Pills + Action -->
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3.5 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                        <div class="w-36 space-y-1">
+                            <div class="flex items-center justify-between text-[10.5px]">
+                                <span class="text-slate-400 font-semibold">Total Bobot</span>
+                                <span class="font-mono-num font-black {{ $isBobotPas ? 'text-emerald-600' : ($totalBobot > 100 ? 'text-rose-600' : 'text-amber-600') }}">
+                                    {{ $bobotText }}%
+                                </span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden p-0.5">
+                                <div class="h-full rounded-full transition-all duration-300 {{ $isBobotPas ? 'bg-emerald-500' : ($totalBobot > 100 ? 'bg-rose-500' : 'bg-amber-400') }}"
+                                     style="width: {{ min(100, max(0, $totalBobot)) }}%;"></div>
                             </div>
                         </div>
-                        <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-mono-num font-bold {{ $isBobotPas ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' : 'bg-amber-50 text-amber-700 border border-amber-200/80' }}">
-                            {{ rtrim(rtrim(number_format($totalBobot, 1, '.', ''), '0'), '.') }}%
-                        </span>
+
+                        <div class="flex items-center gap-1.5">
+                            <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/60 text-center min-w-[54px]">
+                                <span class="block text-[9.5px] text-slate-400 font-bold uppercase">Aktif</span>
+                                <span class="text-xs font-black font-mono-num text-slate-800">{{ $aktifCount }}/{{ $totalCount }}</span>
+                            </div>
+                            <div class="px-2.5 py-1.5 rounded-xl bg-sky-50/70 border border-sky-200/60 text-center min-w-[54px]">
+                                <span class="block text-[9.5px] text-sky-500 font-bold uppercase">Auto</span>
+                                <span class="text-xs font-black font-mono-num text-sky-700">{{ $autoCount }}</span>
+                            </div>
+                            <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/60 text-center min-w-[54px]">
+                                <span class="block text-[9.5px] text-slate-400 font-bold uppercase">Manual</span>
+                                <span class="text-xs font-black font-mono-num text-slate-700">{{ $manualCount }}</span>
+                            </div>
+                        </div>
+
+                        <a href="{{ route('kpi.templates.show', $tpl) }}"
+                           class="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-xl text-white text-xs font-bold shadow-xs hover:shadow-sm hover:opacity-95 transition shrink-0"
+                           style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                            <span>Detail Indikator</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"></i>
+                        </a>
                     </div>
 
-                    <div class="space-y-1">
-                        <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                            <div class="h-full rounded-full transition-all {{ $isBobotPas ? 'bg-emerald-500' : ($totalBobot > 100 ? 'bg-rose-500' : 'bg-amber-500') }}"
-                                 style="width: {{ min(100, max(0, $totalBobot)) }}%;"></div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-2 pt-1 text-center">
-                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Aktif</span>
-                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $aktifCount }}</span>
-                        </div>
-                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Total</span>
-                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $totalCount }}</span>
-                        </div>
-                        <div class="rounded-lg bg-slate-50 px-2 py-1.5 border border-slate-100">
-                            <span class="block text-[10px] text-slate-400 font-semibold">Otomatis</span>
-                            <span class="text-xs font-black font-mono-num text-slate-800">{{ $autoCount }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
-                    <span class="text-[11px] font-medium {{ $isBobotPas ? 'text-emerald-600' : 'text-amber-600' }}">
-                        {{ $isBobotPas ? 'Bobot lengkap 100%' : 'Perlu penyesuaian bobot' }}
-                    </span>
-                    <a href="{{ route('kpi.templates.show', $tpl) }}"
-                       class="inline-flex items-center gap-1 h-[30px] px-3 rounded-lg text-white text-xs font-bold shadow-2xs hover:opacity-90 transition"
-                       style="background-color: {{ $themeColor1 }};">
-                        <span>Detail</span>
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    </a>
                 </div>
             </div>
         @empty
-            <div class="col-span-full rounded-xl bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-500">
+            <div class="rounded-2xl bg-white border border-slate-200/80 p-10 text-center text-xs text-slate-500">
                 Belum ada template KPI jabatan.
             </div>
         @endforelse
     </div>
 
-    <div id="emptyFilterState" class="hidden rounded-xl bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-500">
+    <div id="emptyFilterState" class="hidden rounded-2xl bg-white border border-slate-200/80 p-10 text-center text-xs text-slate-500">
         Tidak ada jabatan yang sesuai dengan pencarian atau filter.
     </div>
 </div>

@@ -108,81 +108,153 @@
     </div>
 
     <!-- TAB 0: KEBIJAKAN SISTEM -->
-    <div x-show="activeTab === 'kebijakan'" class="space-y-3" style="display: none;">
-        <form action="{{ route('aturan.kebijakan.update') }}" method="POST" class="space-y-3">
+    <div x-show="activeTab === 'kebijakan'" class="space-y-4" style="display: none;"
+         x-data="{ searchKb: '', activeGrup: 'all' }">
+        <form action="{{ route('aturan.kebijakan.update') }}" method="POST" class="space-y-4">
             @csrf
             @method('PUT')
             @php
                 $grupMeta = [
-                    'absensi' => ['label' => 'Kebijakan Absensi Reguler', 'icon' => 'fingerprint'],
-                    'content_creator' => ['label' => 'Kebijakan Content Creator', 'icon' => 'video'],
-                    'host_live' => ['label' => 'Kebijakan Host Live', 'icon' => 'radio'],
-                    'izin_cuti' => ['label' => 'Kebijakan Izin, Sakit & Cuti', 'icon' => 'calendar-off'],
-                    'payroll_kpi' => ['label' => 'Kebijakan Payroll & KPI', 'icon' => 'calculator'],
+                    'absensi' => ['label' => 'Kebijakan Absensi Reguler', 'icon' => 'fingerprint', 'badge' => 'bg-sky-50 text-sky-600 border-sky-200/70', 'pill' => 'Absensi'],
+                    'content_creator' => ['label' => 'Kebijakan Content Creator', 'icon' => 'video', 'badge' => 'bg-violet-50 text-violet-600 border-violet-200/70', 'pill' => 'Content Creator'],
+                    'host_live' => ['label' => 'Kebijakan Host Live', 'icon' => 'radio', 'badge' => 'bg-pink-50 text-pink-600 border-pink-200/70', 'pill' => 'Host Live'],
+                    'izin_cuti' => ['label' => 'Kebijakan Izin, Sakit & Cuti', 'icon' => 'calendar-off', 'badge' => 'bg-amber-50 text-amber-600 border-amber-200/70', 'pill' => 'Izin & Cuti'],
+                    'payroll_kpi' => ['label' => 'Kebijakan Payroll & KPI', 'icon' => 'calculator', 'badge' => 'bg-emerald-50 text-emerald-600 border-emerald-200/70', 'pill' => 'Payroll & KPI'],
                 ];
+                $groupedKebijakan = $kebijakan->groupBy('grup');
             @endphp
 
-            @foreach($kebijakan->groupBy('grup') as $grupKey => $items)
-                @php $meta = $grupMeta[$grupKey] ?? ['label' => ucfirst(str_replace('_', ' ', $grupKey)), 'icon' => 'sliders-horizontal']; @endphp
-                <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
-                    <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style="background-color: {{ $themeColor1 }}15; color: {{ $themeColor1 }};">
-                                <i data-lucide="{{ $meta['icon'] }}" class="w-3.5 h-3.5"></i>
-                            </span>
-                            <h3 class="text-xs font-bold text-slate-800 mb-0">{{ $meta['label'] }}</h3>
-                        </div>
-                        <span class="text-[11px] font-mono-num text-slate-400">{{ $items->count() }} parameter</span>
+            <!-- Search & Quick Group Filter Bar -->
+            <div class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div class="relative flex-1 max-w-sm">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-3.5 h-3.5"></i>
                     </div>
+                    <input type="text" x-model="searchKb" placeholder="Cari parameter atau key kebijakan..."
+                           class="w-full h-[36px] pl-9 pr-3 text-xs font-medium rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)]">
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" @click="activeGrup = 'all'"
+                            :class="activeGrup === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                            class="h-[30px] px-3 rounded-full text-[11px] font-bold border transition cursor-pointer">
+                        Semua ({{ $kebijakan->count() }})
+                    </button>
+                    @foreach($groupedKebijakan as $gKey => $gItems)
+                        @php $gm = $grupMeta[$gKey] ?? ['pill' => ucfirst(str_replace('_', ' ', $gKey))]; @endphp
+                        <button type="button" @click="activeGrup = '{{ $gKey }}'"
+                                :class="activeGrup === '{{ $gKey }}' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                                class="h-[30px] px-3 rounded-full text-[11px] font-bold border transition cursor-pointer">
+                            {{ $gm['pill'] ?? $gKey }}
+                        </button>
+                    @endforeach
+                    <button type="submit" class="h-[32px] px-4 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 inline-flex items-center gap-1.5 cursor-pointer ml-1"
+                            style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan</span>
+                    </button>
+                </div>
+            </div>
+
+            @foreach($groupedKebijakan as $grupKey => $items)
+                @php
+                    $meta = $grupMeta[$grupKey] ?? [
+                        'label' => ucfirst(str_replace('_', ' ', $grupKey)),
+                        'icon' => 'sliders-horizontal',
+                        'badge' => 'bg-slate-100 text-slate-600 border-slate-200',
+                    ];
+                @endphp
+                <div x-show="(activeGrup === 'all' || activeGrup === '{{ $grupKey }}')"
+                     class="rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 {{ $meta['badge'] }}">
+                                <i data-lucide="{{ $meta['icon'] }}" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-xs sm:text-[13px] font-extrabold text-slate-800 mb-0">{{ $meta['label'] }}</h3>
+                                <span class="text-[10.5px] text-slate-400">Aturan dinamis untuk modul {{ strtolower($meta['pill'] ?? $grupKey) }}</span>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10.5px] font-mono-num font-bold text-slate-600">
+                            {{ $items->count() }} parameter
+                        </span>
+                    </div>
+
                     <div class="divide-y divide-slate-100">
                         @foreach($items as $kb)
-                            <div class="px-4 py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center hover:bg-slate-50/50 transition">
-                                <div class="lg:col-span-6 min-w-0">
+                            @php
+                                $searchBlob = strtolower($kb->label . ' ' . $kb->key . ' ' . ($kb->keterangan ?? ''));
+                                $isBoolOn = in_array((string) $kb->nilai, ['1', 'true'], true) && $kb->is_aktif;
+                            @endphp
+                            <div x-show="!searchKb || {{ Js::from($searchBlob) }}.includes(searchKb.toLowerCase().trim())"
+                                 class="px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/60 transition">
+
+                                <!-- Left: Title, Key Pill & Description -->
+                                <div class="min-w-0 flex-1 space-y-0.5">
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-xs font-bold text-slate-800">{{ $kb->label }}</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono-num text-[10px]">{{ $kb->key }}</span>
+                                        <span class="text-xs sm:text-[12.5px] font-bold text-slate-800">{{ $kb->label }}</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200/60 text-slate-500 font-mono-num text-[10px]">{{ $kb->key }}</span>
                                     </div>
                                     @if($kb->keterangan)
-                                        <p class="text-[11px] text-slate-500 mt-0.5 mb-0">{{ $kb->keterangan }}</p>
+                                        <p class="text-[11px] text-slate-500 mb-0 leading-relaxed">{{ $kb->keterangan }}</p>
                                     @endif
                                 </div>
-                                <div class="lg:col-span-4">
+
+                                <!-- Right: Unified Control (Zero Ambiguity) -->
+                                <div class="flex items-center justify-between lg:justify-end gap-2.5 shrink-0 lg:min-w-[340px]">
                                     @if($kb->tipe === 'boolean')
-                                        <label class="h-[34px] px-3 rounded-lg border border-slate-200 bg-white flex items-center justify-between cursor-pointer hover:border-slate-300 transition">
-                                            <span class="text-xs font-semibold text-slate-700">Aktifkan Aturan Ini</span>
-                                            <input type="checkbox" name="nilai[{{ $kb->id }}]" value="1" @checked(in_array($kb->nilai, ['1', 'true'], true)) class="rounded border-slate-300 cursor-pointer">
-                                        </label>
-                                    @elseif($kb->tipe === 'select')
-                                        <div class="relative">
-                                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></div>
-                                            <select name="nilai[{{ $kb->id }}]" class="select2 w-full h-[34px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200">
-                                                @foreach($kb->opsi ?? [] as $optVal => $optLbl)
-                                                    <option value="{{ $optVal }}" @selected((string) $kb->nilai === (string) $optVal)>{{ $optLbl }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                    @elseif($kb->tipe === 'integer')
-                                        <div class="relative">
-                                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
-                                            <input type="number" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" class="w-full h-[34px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
-                                        </div>
-                                    @elseif(str_contains($kb->key, 'jam_') || str_ends_with($kb->key, '_mulai') || str_ends_with($kb->key, '_berakhir'))
-                                        <div class="relative">
-                                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
-                                            <input type="text" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[34px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                        <div x-data="{ on: {{ $isBoolOn ? 'true' : 'false' }} }" class="flex items-center gap-2.5 ml-auto">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold border transition"
+                                                  :class="on ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-slate-100 text-slate-500 border-slate-200'"
+                                                  x-text="on ? 'Aktif' : 'Nonaktif'"></span>
+                                            <label class="relative inline-flex items-center cursor-pointer select-none mb-0">
+                                                <input type="checkbox" name="nilai[{{ $kb->id }}]" value="1" x-model="on" class="sr-only">
+                                                <div class="w-10 h-5 rounded-full transition-colors duration-200 flex items-center px-0.5"
+                                                     :class="on ? 'bg-emerald-500' : 'bg-slate-300'">
+                                                    <div class="w-4 h-4 rounded-full bg-white shadow-xs transition-transform duration-200"
+                                                         :class="on ? 'translate-x-5' : 'translate-x-0'"></div>
+                                                </div>
+                                            </label>
                                         </div>
                                     @else
-                                        <div class="relative">
-                                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>
-                                            <input type="text" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" class="w-full h-[34px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                        <div class="flex-1 lg:w-64">
+                                            @if($kb->tipe === 'select')
+                                                <div class="relative">
+                                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="list-filter" class="w-3.5 h-3.5"></i></div>
+                                                    <select name="nilai[{{ $kb->id }}]" class="select2 w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-xl border border-slate-200">
+                                                        @foreach($kb->opsi ?? [] as $optVal => $optLbl)
+                                                            <option value="{{ $optVal }}" @selected((string) $kb->nilai === (string) $optVal)>{{ $optLbl }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            @elseif($kb->tipe === 'integer')
+                                                <div class="relative">
+                                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="hash" class="w-3.5 h-3.5"></i></div>
+                                                    <input type="number" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" class="w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                                </div>
+                                            @elseif(str_contains($kb->key, 'jam_') || str_ends_with($kb->key, '_mulai') || str_ends_with($kb->key, '_berakhir'))
+                                                <div class="relative">
+                                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="clock" class="w-3.5 h-3.5"></i></div>
+                                                    <input type="text" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" maxlength="5" inputmode="numeric" placeholder="00:00" class="mask-time w-full h-[36px] pl-8 pr-3 text-xs font-mono-num font-bold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                                </div>
+                                            @else
+                                                <div class="relative">
+                                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>
+                                                    <input type="text" name="nilai[{{ $kb->id }}]" value="{{ $kb->nilai }}" class="w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        <div x-data="{ pakai: {{ $kb->is_aktif ? 'true' : 'false' }} }" class="flex items-center gap-1.5 shrink-0" title="Aktifkan parameter ini (jika nonaktif akan pakai nilai bawaan sistem)">
+                                            <label class="relative inline-flex items-center cursor-pointer select-none mb-0">
+                                                <input type="checkbox" name="aktif_ids[]" value="{{ $kb->id }}" x-model="pakai" class="sr-only">
+                                                <div class="w-9 h-5 rounded-full transition-colors duration-200 flex items-center px-0.5"
+                                                     :class="pakai ? 'bg-emerald-500' : 'bg-slate-300'">
+                                                    <div class="w-4 h-4 rounded-full bg-white shadow-xs transition-transform duration-200"
+                                                         :class="pakai ? 'translate-x-4' : 'translate-x-0'"></div>
+                                                </div>
+                                            </label>
                                         </div>
                                     @endif
-                                </div>
-                                <div class="lg:col-span-2 flex items-center lg:justify-end">
-                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer {{ $kb->is_aktif ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70' : 'bg-slate-100 text-slate-500 border-slate-200/70' }}">
-                                        <input type="checkbox" name="aktif_ids[]" value="{{ $kb->id }}" @checked($kb->is_aktif) class="rounded border-slate-300 cursor-pointer">
-                                        <span>Berlaku</span>
-                                    </label>
                                 </div>
                             </div>
                         @endforeach
@@ -190,8 +262,12 @@
                 </div>
             @endforeach
 
-            <div class="flex justify-end">
-                <button type="submit" class="h-[36px] px-5 rounded-lg text-white text-xs font-bold shadow-xs hover:opacity-90 inline-flex items-center gap-1.5 cursor-pointer"
+            <div class="sticky bottom-3 z-20 rounded-2xl bg-white/95 backdrop-blur border border-slate-200/90 shadow-lg px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <span>Pastikan klik <strong>Simpan Semua Kebijakan</strong> setelah mengubah parameter.</span>
+                </span>
+                <button type="submit" class="h-[36px] px-5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 inline-flex items-center gap-1.5 cursor-pointer"
                         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
                     <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Semua Kebijakan</span>
                 </button>

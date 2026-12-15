@@ -11,6 +11,7 @@ use App\Models\Presensi;
 use App\Support\CcWeeklyCalculator;
 use App\Support\HostScheduleAutoDetector;
 use App\Support\Policy;
+use App\Support\StaffAlphaResolver;
 use App\Support\WorkScheduleResolver;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -84,6 +85,31 @@ class LaporanController extends Controller
         foreach ($presensiList as $p) {
             if ($p->tanggal) {
                 $presensiMatrix[$p->karyawan_id][$p->tanggal->format('Y-m-d')] = $p;
+            }
+        }
+
+        // View-only virtual alpha untuk Staff/Manajemen pada hari kerja yang sudah lewat (< hari ini)
+        $virtualAlphaMap = StaffAlphaResolver::missingWorkdays($filteredKaryawan, $start, $end, $jadwalMatrix);
+        foreach ($virtualAlphaMap as $karId => $missingDates) {
+            if (!$presensiByKar->has($karId)) {
+                $presensiByKar->put($karId, collect());
+            }
+            foreach ($missingDates as $tglStr => $info) {
+                if (isset($presensiMatrix[$karId][$tglStr])) {
+                    continue;
+                }
+                $virtualAlpha = new Presensi([
+                    'karyawan_id' => $karId,
+                    'tanggal' => $info['tanggal']->copy(),
+                    'status' => 'alpha',
+                    'jam_kerja_id' => $info['jam_kerja_id'],
+                    'menit_telat' => 0,
+                    'menit_lembur' => 0,
+                ]);
+                $virtualAlpha->setAttribute('is_virtual_alpha', true);
+                $presensiMatrix[$karId][$tglStr] = $virtualAlpha;
+                $presensiByKar->get($karId)->push($virtualAlpha);
+                $presensiList->push($virtualAlpha);
             }
         }
         $poinMatrix = [];

@@ -228,11 +228,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/operasional/host-live/laporan/{report}/reject', [HostLiveReportController::class, 'rejectReport'])->name('host-live.laporan.reject');
         Route::post('/operasional/host-live/laporan/{report}/cancel', [HostLiveReportController::class, 'cancelReport'])->name('host-live.laporan.cancel');
         Route::delete('/operasional/host-live/laporan/{report}', [HostLiveReportController::class, 'destroyReport'])->name('host-live.laporan.destroy');
+        Route::get('/operasional/konten', [HostLiveReportController::class, 'kontenIndex'])->name('konten.index');
         Route::post('/operasional/host-live/konten', [HostLiveReportController::class, 'storeKontenGa'])->name('host-live.konten.store');
         Route::put('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'updateKontenGa'])->name('host-live.konten.update');
         Route::post('/operasional/host-live/konten/fetch-meta', [HostLiveReportController::class, 'fetchKontenMeta'])->name('host-live.konten.fetch-meta');
         Route::post('/operasional/host-live/konten/sync-fyp', [HostLiveReportController::class, 'syncFypByLinks'])->name('host-live.konten.sync-fyp');
         Route::post('/operasional/host-live/konten/fyp-tiers', [HostLiveReportController::class, 'saveFypTiers'])->name('host-live.konten.fyp-tiers.save');
+        Route::post('/operasional/host-live/konten/like-tiers', [HostLiveReportController::class, 'saveLikeTiers'])->name('host-live.konten.like-tiers.save');
+        Route::post('/operasional/host-live/konten/bulk-destroy', [HostLiveReportController::class, 'bulkDestroyKontenGa'])->name('host-live.konten.bulk-destroy');
+        Route::post('/operasional/host-live/konten/reset', [HostLiveReportController::class, 'resetKontenGa'])->name('host-live.konten.reset');
         Route::delete('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'destroyKontenGa'])->name('host-live.konten.destroy');
     });
 
@@ -274,6 +278,9 @@ Route::middleware('auth')->group(function () {
     // Payroll & Slip Gaji (Fase 2)
     Route::middleware('permission:payroll.view')->group(function () {
         Route::get('/payroll', [PayrollController::class, 'index'])->name('payroll.index');
+        Route::get('/payroll/cetak', [PayrollController::class, 'cetakRekap'])->name('payroll.cetak');
+        Route::get('/payroll/cetak-slip-massal', [PayrollController::class, 'cetakSlipMassal'])->name('payroll.cetak-slip-massal');
+        Route::get('/payroll/slip/{slip}/komponen-detail', [PayrollController::class, 'komponenDetail'])->name('payroll.slip.komponen-detail');
         Route::get('/payroll/slip/{slip}/pdf', [PayrollController::class, 'cetakPdf'])->name('payroll.pdf');
     });
 

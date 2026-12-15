@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AturanKebijakan;
 use App\Models\Divisi;
 use App\Models\GajiKaryawan;
 use App\Models\HostLiveReport;
@@ -274,6 +275,11 @@ class TweelySopPayrollTest extends TestCase
         ])->assertRedirect();
 
         // Generate poin, KPI, dan Payroll
+        AturanKebijakan::updateOrCreate(
+            ['key' => 'payroll_auto_alpha_staff'],
+            ['label' => 'Auto Alpha Staff', 'grup' => 'payroll', 'tipe' => 'boolean', 'nilai' => '0', 'is_aktif' => true]
+        );
+        \App\Support\Policy::flush();
         $this->post(route('poin.generate'), ['bulan' => '2026-12'])->assertRedirect();
         $this->post(route('kpi.penilaian.generate'), ['bulan' => '2026-12'])->assertRedirect();
         $this->post(route('payroll.generate'), ['bulan' => '2026-12'])->assertRedirect();
@@ -413,6 +419,11 @@ class TweelySopPayrollTest extends TestCase
         $this->assertSame(100.0, (float) $report->qty_efektif);
 
         // Generate poin, KPI, dan Payroll Nov 2026
+        AturanKebijakan::updateOrCreate(
+            ['key' => 'payroll_auto_alpha_staff'],
+            ['label' => 'Auto Alpha Staff', 'grup' => 'payroll', 'tipe' => 'boolean', 'nilai' => '0', 'is_aktif' => true]
+        );
+        \App\Support\Policy::flush();
         $this->post(route('poin.generate'), ['bulan' => '2026-11'])->assertRedirect();
         $this->post(route('kpi.penilaian.generate'), ['bulan' => '2026-11'])->assertRedirect();
         $this->post(route('payroll.generate'), ['bulan' => '2026-11'])->assertRedirect();

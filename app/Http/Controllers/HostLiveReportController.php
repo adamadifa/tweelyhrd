@@ -18,6 +18,54 @@ use Illuminate\Support\Facades\Storage;
 
 class HostLiveReportController extends Controller
 {
+    public function kontenIndex(Request $request)
+    {
+        $tanggalDari = $request->query('tanggal_dari', now()->startOfMonth()->toDateString());
+        $tanggalSampai = $request->query('tanggal_sampai', now()->endOfMonth()->toDateString());
+        if ($tanggalDari > $tanggalSampai) {
+            [$tanggalDari, $tanggalSampai] = [$tanggalSampai, $tanggalDari];
+        }
+        $karyawanId = trim((string) $request->query('karyawan_id', ''));
+        $periodeLabel = Carbon::parse($tanggalDari)->format('d/m/Y') . ' – ' . Carbon::parse($tanggalSampai)->format('d/m/Y');
+
+        $kontenRecords = KontenGaRecord::with('karyawan.jabatan')
+            ->whereBetween('tanggal', [$tanggalDari, $tanggalSampai])
+            ->when($karyawanId !== '', fn ($q) => $q->where('karyawan_id', $karyawanId))
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get();
+
+        $karyawanList = Karyawan::with('jabatan')->where('is_aktif', true)->orderBy('nama_lengkap')->get();
+        $kompMap = AturanKompensasi::where('is_aktif', true)->get()->keyBy('kode');
+        $rateKonten = (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000);
+        $rateGa = (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000);
+        $fypTiers = AturanKompensasi::where('kode', 'like', 'FYP-%')->orderBy('min_views')->get();
+        $likeTiers = AturanKompensasi::where('kode', 'like', 'LIKE-%')->orderBy('min_views')->get();
+
+        $approved = $kontenRecords->where('status', 'disetujui');
+        $stats = [
+            'total_konten_bonus' => (int) $approved->sum('total_nominal'),
+            'total_fyp' => (int) $approved->where('jenis', 'bonus_fyp')->sum('total_nominal'),
+            'total_likes' => (int) $approved->where('jenis', 'bonus_likes')->sum('total_nominal'),
+            'total_ga' => (int) $approved->where('jenis', 'tip_ga')->sum('total_nominal'),
+            'total_records' => $kontenRecords->count(),
+        ];
+
+        return view('operasional.konten.index', compact(
+            'tanggalDari',
+            'tanggalSampai',
+            'karyawanId',
+            'periodeLabel',
+            'kontenRecords',
+            'karyawanList',
+            'rateKonten',
+            'rateGa',
+            'fypTiers',
+            'likeTiers',
+            'stats'
+        ));
+    }
+
     public function index(Request $request)
     {
         $tanggalDari = $request->query('tanggal_dari', now()->startOfMonth()->toDateString());
@@ -38,7 +86,7 @@ class HostLiveReportController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $kontenRecords = KontenGaRecord::with('karyawan')
+        $kontenRecords = KontenGaRecord::with('karyawan.jabatan')
             ->whereBetween('tanggal', [$tanggalDari, $tanggalSampai])
             ->when($karyawanId !== '', fn ($q) => $q->where('karyawan_id', $karyawanId))
             ->orderByDesc('tanggal')
@@ -62,6 +110,7 @@ class HostLiveReportController extends Controller
         $rateKonten = (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000);
         $rateGa = (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000);
         $fypTiers = AturanKompensasi::where('kode', 'like', 'FYP-%')->orderBy('min_views')->get();
+        $likeTiers = AturanKompensasi::where('kode', 'like', 'LIKE-%')->orderBy('min_views')->get();
 
         $approvedReports = HostLiveReport::whereBetween('tanggal', [$tanggalDari, $tanggalSampai])
             ->when($karyawanId !== '', fn ($q) => $q->where('karyawan_id', $karyawanId))
@@ -92,6 +141,7 @@ class HostLiveReportController extends Controller
             'rateKonten',
             'rateGa',
             'fypTiers',
+            'likeTiers',
             'stats'
         ));
     }
@@ -215,9 +265,10 @@ class HostLiveReportController extends Controller
             'karyawan_ids' => ['nullable', 'array', 'min:1'],
             'karyawan_ids.*' => ['integer', 'exists:karyawan,id'],
             'tanggal' => ['required', 'date'],
-            'jenis' => ['required', 'in:konten,bonus_fyp,tema_konten,tip_ga'],
+            'jenis' => ['required', 'in:konten,bonus_fyp,bonus_likes,tema_konten,tip_ga'],
             'jumlah' => ['required', 'integer', 'min:1'],
             'views' => ['nullable', 'integer', 'min:0'],
+            'likes' => ['nullable', 'integer', 'min:0'],
             'nominal_satuan' => ['nullable', 'integer', 'min:0'],
             'judul' => ['nullable', 'string', 'max:250'],
             'judul_atau_link' => ['nullable', 'string', 'max:250'],
@@ -240,11 +291,12 @@ class HostLiveReportController extends Controller
         $defaultNominal = match ($data['jenis']) {
             'konten' => (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000),
             'tip_ga' => (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000),
-            'bonus_fyp' => 50000,
+            'bonus_fyp', 'bonus_likes' => 50000,
             default => 0,
         };
 
-        $nominalSatuan = isset($data['nominal_satuan']) && $data['nominal_satuan'] !== ''
+        $hasManualNominal = isset($data['nominal_satuan']) && $data['nominal_satuan'] !== '';
+        $nominalSatuan = $hasManualNominal
             ? (int) $data['nominal_satuan']
             : $defaultNominal;
 
@@ -253,13 +305,29 @@ class HostLiveReportController extends Controller
         $link = isset($data['link_konten']) ? rtrim(trim((string) $data['link_konten']), '/') : null;
         $link = $link !== '' ? $link : null;
         $views = (int) ($data['views'] ?? 0);
+        $likes = (int) ($data['likes'] ?? 0);
 
         [$fypBonus, $fypLabel] = $data['jenis'] === 'konten'
-            ? $this->resolveFypTier($views, $kompMap)
+            ? $this->resolveTierByPrefix($views, $kompMap, 'FYP-')
+            : [0, null];
+        [$likeBonus, $likeLabel] = $data['jenis'] === 'konten'
+            ? $this->resolveTierByPrefix($likes, $kompMap, 'LIKE-')
             : [0, null];
 
+        $karMap = Karyawan::whereIn('id', $targetIds)->get()->keyBy('id');
+        if ($data['jenis'] === 'bonus_likes' && !$karMap->contains(fn ($k) => $k->isContentCreator())) {
+            return back()->withErrors(['karyawan_ids' => 'Bonus Likes hanya berlaku untuk karyawan Content Creator (Host Live tidak mendapat bonus likes).'])->withInput();
+        }
+
         $totalFypNew = 0;
+        $totalLikesNew = 0;
         foreach ($targetIds as $karId) {
+            $kar = $karMap->get($karId);
+            $isCc = $kar && $kar->isContentCreator();
+            if ($data['jenis'] === 'bonus_likes' && !$isCc) {
+                continue;
+            }
+
             $existingKonten = ($data['jenis'] === 'konten' && $link)
                 ? KontenGaRecord::where('karyawan_id', $karId)
                     ->where('link_konten', $link)
@@ -268,34 +336,67 @@ class HostLiveReportController extends Controller
                 : null;
 
             if ($existingKonten) {
+                $updates = [];
                 if ($views > (int) $existingKonten->views) {
-                    $existingKonten->update(['views' => $views]);
+                    $updates['views'] = $views;
+                }
+                if ($likes > (int) $existingKonten->likes) {
+                    $updates['likes'] = $likes;
+                }
+                if (!empty($updates)) {
+                    $existingKonten->update($updates);
                 }
             } else {
-                KontenGaRecord::create([
-                    'karyawan_id' => $karId,
-                    'tanggal' => $tgl->toDateString(),
-                    'periode_bulan' => $tgl->format('Y-m'),
-                    'jenis' => $data['jenis'],
-                    'jumlah' => $data['jumlah'],
-                    'views' => $views,
-                    'nominal_satuan' => $nominalSatuan,
-                    'total_nominal' => $nominalSatuan * (int) $data['jumlah'],
-                    'judul_atau_link' => $judul,
-                    'link_konten' => $link,
-                    'platform' => $data['platform'] ?? null,
-                    'status' => 'disetujui',
-                    'created_by' => Auth::id(),
-                ]);
+                $effectiveNominal = ($data['jenis'] === 'konten' && $isCc && !$hasManualNominal)
+                    ? 0
+                    : $nominalSatuan;
+                $totalNominalRow = $effectiveNominal * (int) $data['jumlah'];
+                if ($totalNominalRow > 0) {
+                    KontenGaRecord::create([
+                        'karyawan_id' => $karId,
+                        'tanggal' => $tgl->toDateString(),
+                        'periode_bulan' => $tgl->format('Y-m'),
+                        'jenis' => $data['jenis'],
+                        'jumlah' => $data['jumlah'],
+                        'views' => $views,
+                        'likes' => $likes,
+                        'nominal_satuan' => $effectiveNominal,
+                        'total_nominal' => $totalNominalRow,
+                        'judul_atau_link' => $judul,
+                        'link_konten' => $link,
+                        'platform' => $data['platform'] ?? null,
+                        'status' => 'disetujui',
+                        'created_by' => Auth::id(),
+                    ]);
+                }
             }
 
             if ($fypBonus > 0) {
-                $totalFypNew += $this->createFypDiffIfEligible(
+                $totalFypNew += $this->createBonusDiffIfEligible(
                     $karId,
                     $tgl,
                     $views,
+                    $likes,
                     $fypBonus * (int) $data['jumlah'],
+                    'bonus_fyp',
                     $fypLabel,
+                    'Bonus FYP',
+                    $judul,
+                    $link,
+                    $data['platform'] ?? null
+                );
+            }
+
+            if ($isCc && $likeBonus > 0) {
+                $totalLikesNew += $this->createBonusDiffIfEligible(
+                    $karId,
+                    $tgl,
+                    $views,
+                    $likes,
+                    $likeBonus * (int) $data['jumlah'],
+                    'bonus_likes',
+                    $likeLabel,
+                    'Bonus Likes CC',
                     $judul,
                     $link,
                     $data['platform'] ?? null
@@ -304,9 +405,9 @@ class HostLiveReportController extends Controller
         }
 
         $teamCount = $targetIds->count();
-        $fypMsg = $totalFypNew > 0 ? ' + Bonus/selisih FYP otomatis (Total Rp ' . number_format($totalFypNew, 0, ',', '.') . ')' : '';
-        return redirect()->route('host-live.laporan.index', ['tab' => 'konten'])
-            ->with('success', "Rekap {$data['jenis']} berhasil diproses untuk {$teamCount} anggota tim{$fypMsg}.");
+        $fypMsg = $totalFypNew > 0 ? ' + Bonus FYP (Rp ' . number_format($totalFypNew, 0, ',', '.') . ')' : '';
+        $likesMsg = $totalLikesNew > 0 ? ' + Bonus Likes CC (Rp ' . number_format($totalLikesNew, 0, ',', '.') . ')' : '';
+        return $this->redirectToKontenTab("Rekap {$data['jenis']} berhasil diproses untuk {$teamCount} anggota tim{$fypMsg}{$likesMsg}.");
     }
 
     public function syncFypByLinks(Request $request)
@@ -339,79 +440,141 @@ class HostLiveReportController extends Controller
         $updatedViews = 0;
         $fypCreatedCount = 0;
         $fypCreatedNominal = 0;
+        $likesCreatedCount = 0;
+        $likesCreatedNominal = 0;
+
+        $karIds = $records->pluck('karyawan_id')->unique()->values();
+        $karMap = Karyawan::whereIn('id', $karIds)->get()->keyBy('id');
 
         foreach ($records->groupBy('link_konten') as $link => $group) {
             $linksChecked++;
             $meta = VideoMetadataFetcher::fetch($link, true);
             $latestViews = (!empty($meta['ok']) && isset($meta['views'])) ? (int) $meta['views'] : 0;
+            $latestLikes = (!empty($meta['ok']) && isset($meta['likes'])) ? (int) $meta['likes'] : 0;
 
             foreach ($group as $rec) {
                 $effectiveViews = max((int) $rec->views, $latestViews);
+                $effectiveLikes = max((int) $rec->likes, $latestLikes);
+                $updates = [];
                 if ($effectiveViews > (int) $rec->views) {
-                    $rec->update([
-                        'views' => $effectiveViews,
-                        'platform' => $rec->platform ?: ($meta['platform'] ?? null),
-                    ]);
+                    $updates['views'] = $effectiveViews;
                     $updatedViews++;
+                }
+                if ($effectiveLikes > (int) $rec->likes) {
+                    $updates['likes'] = $effectiveLikes;
+                }
+                if (!empty($updates)) {
+                    $updates['platform'] = $rec->platform ?: ($meta['platform'] ?? null);
+                    $rec->update($updates);
                 }
             }
 
             $maxViews = max($latestViews, (int) $group->max('views'));
-            [$fypBonus, $fypLabel] = $this->resolveFypTier($maxViews, $kompMap);
-            if ($fypBonus <= 0) {
+            $maxLikes = max($latestLikes, (int) $group->max('likes'));
+            [$fypBonus, $fypLabel] = $this->resolveTierByPrefix($maxViews, $kompMap, 'FYP-');
+            [$likeBonus, $likeLabel] = $this->resolveTierByPrefix($maxLikes, $kompMap, 'LIKE-');
+
+            if ($fypBonus <= 0 && $likeBonus <= 0) {
                 continue;
             }
 
             $sample = $group->first();
+            $judul = $sample->judul_atau_link ?: ($meta['title'] ?? null);
+            $platform = $sample->platform ?: ($meta['platform'] ?? null);
+
             foreach ($group->pluck('karyawan_id')->unique() as $karId) {
-                $added = $this->createFypDiffIfEligible(
-                    (int) $karId,
-                    $bonusDate,
-                    $maxViews,
-                    $fypBonus,
-                    $fypLabel,
-                    $sample->judul_atau_link ?: ($meta['title'] ?? null),
-                    $link,
-                    $sample->platform ?: ($meta['platform'] ?? null)
-                );
-                if ($added > 0) {
-                    $fypCreatedCount++;
-                    $fypCreatedNominal += $added;
+                $karIdInt = (int) $karId;
+                if ($fypBonus > 0) {
+                    $addedFyp = $this->createBonusDiffIfEligible(
+                        $karIdInt,
+                        $bonusDate,
+                        $maxViews,
+                        $maxLikes,
+                        $fypBonus,
+                        'bonus_fyp',
+                        $fypLabel,
+                        'Bonus FYP',
+                        $judul,
+                        $link,
+                        $platform
+                    );
+                    if ($addedFyp > 0) {
+                        $fypCreatedCount++;
+                        $fypCreatedNominal += $addedFyp;
+                    }
+                }
+
+                $kar = $karMap->get($karIdInt);
+                if ($kar && $kar->isContentCreator() && $likeBonus > 0) {
+                    $addedLikes = $this->createBonusDiffIfEligible(
+                        $karIdInt,
+                        $bonusDate,
+                        $maxViews,
+                        $maxLikes,
+                        $likeBonus,
+                        'bonus_likes',
+                        $likeLabel,
+                        'Bonus Likes CC',
+                        $judul,
+                        $link,
+                        $platform
+                    );
+                    if ($addedLikes > 0) {
+                        $likesCreatedCount++;
+                        $likesCreatedNominal += $addedLikes;
+                    }
                 }
             }
         }
 
-        return redirect()->route('host-live.laporan.index', [
-            'tab' => 'konten',
-            'tanggal_dari' => $data['tanggal_dari'],
-            'tanggal_sampai' => $data['tanggal_sampai'],
-        ])->with('success', "Dicek {$linksChecked} link: {$updatedViews} record views diperbarui, {$fypCreatedCount} bonus FYP baru/selisih dibuat (Total Rp " . number_format($fypCreatedNominal, 0, ',', '.') . ').');
+        $likesSummary = $likesCreatedNominal > 0
+            ? ", {$likesCreatedCount} bonus Likes CC (Total Rp " . number_format($likesCreatedNominal, 0, ',', '.') . ')'
+            : '';
+
+        return $this->redirectToKontenTab(
+            "Dicek {$linksChecked} link: {$updatedViews} record diperbarui, {$fypCreatedCount} bonus FYP (Rp " . number_format($fypCreatedNominal, 0, ',', '.') . "){$likesSummary}.",
+            ['tanggal_dari' => $data['tanggal_dari'], 'tanggal_sampai' => $data['tanggal_sampai']]
+        );
     }
 
     public function saveFypTiers(Request $request)
     {
+        $this->saveTiersByPrefix($request, 'FYP-', 'views', 'per konten');
+
+        return $this->redirectToKontenTab('Pengaturan tier minimal views & bonus FYP berhasil disimpan.');
+    }
+
+    public function saveLikeTiers(Request $request)
+    {
+        $this->saveTiersByPrefix($request, 'LIKE-', 'likes', 'per konten (CC)');
+
+        return $this->redirectToKontenTab('Pengaturan tier minimal likes & bonus Content Creator berhasil disimpan.');
+    }
+
+    private function saveTiersByPrefix(Request $request, string $prefix, string $metricLabel, string $satuan): void
+    {
         $tiersInput = (array) $request->input('tiers', []);
         foreach ($tiersInput as $id => $row) {
-            $tier = AturanKompensasi::where('kode', 'like', 'FYP-%')->find($id);
+            $tier = AturanKompensasi::where('kode', 'like', $prefix . '%')->find($id);
             if (!$tier) {
                 continue;
             }
             $nominalClean = (int) preg_replace('/[^0-9]/', '', (string) ($row['nominal'] ?? 0));
-            $minViewsClean = (int) preg_replace('/[^0-9]/', '', (string) ($row['min_views'] ?? 0));
+            $minClean = (int) preg_replace('/[^0-9]/', '', (string) ($row['min_views'] ?? 0));
             $tier->update([
                 'nama_aturan' => trim((string) ($row['nama_aturan'] ?? $tier->nama_aturan)),
-                'min_views' => max(1, $minViewsClean),
+                'min_views' => max(1, $minClean),
                 'nominal' => max(0, $nominalClean),
                 'is_aktif' => !empty($row['is_aktif']),
-                'keterangan' => 'Tier views ≥ ' . number_format(max(1, $minViewsClean), 0, ',', '.'),
+                'keterangan' => "Tier {$metricLabel} ≥ " . number_format(max(1, $minClean), 0, ',', '.'),
             ]);
         }
 
         $newNama = trim((string) $request->input('new_nama_aturan', ''));
-        $newMinViews = (int) preg_replace('/[^0-9]/', '', (string) $request->input('new_min_views', ''));
+        $newMin = (int) preg_replace('/[^0-9]/', '', (string) $request->input('new_min_views', ''));
         $newNominal = (int) preg_replace('/[^0-9]/', '', (string) $request->input('new_nominal', ''));
-        if ($newNama !== '' && $newMinViews > 0) {
-            $kode = 'FYP-' . $newMinViews;
+        if ($newNama !== '' && $newMin > 0) {
+            $kode = $prefix . $newMin;
             if (AturanKompensasi::where('kode', $kode)->exists()) {
                 $kode .= '-' . time();
             }
@@ -420,25 +583,22 @@ class HostLiveReportController extends Controller
                 'nama_aturan' => $newNama,
                 'jenis' => 'bonus',
                 'nominal' => max(0, $newNominal),
-                'satuan' => 'per konten',
+                'satuan' => $satuan,
                 'toleransi' => 0,
-                'min_views' => $newMinViews,
-                'keterangan' => 'Tier views ≥ ' . number_format($newMinViews, 0, ',', '.'),
+                'min_views' => $newMin,
+                'keterangan' => "Tier {$metricLabel} ≥ " . number_format($newMin, 0, ',', '.'),
                 'is_aktif' => true,
             ]);
         }
-
-        return redirect()->route('host-live.laporan.index', ['tab' => 'konten'])
-            ->with('success', 'Pengaturan tier minimal views & bonus FYP berhasil disimpan.');
     }
 
-    private function resolveFypTier(int $views, $kompMap): array
+    private function resolveTierByPrefix(int $metricValue, $kompMap, string $prefix): array
     {
-        $tiers = $kompMap->filter(fn ($k) => str_starts_with((string) $k->kode, 'FYP-') && (int) $k->min_views > 0)
+        $tiers = $kompMap->filter(fn ($k) => str_starts_with((string) $k->kode, $prefix) && (int) $k->min_views > 0)
             ->sortByDesc('min_views');
 
         foreach ($tiers as $tier) {
-            if ($views >= (int) $tier->min_views) {
+            if ($metricValue >= (int) $tier->min_views) {
                 return [(int) $tier->nominal, $tier->nama_aturan ?? $tier->kode];
             }
         }
@@ -446,12 +606,15 @@ class HostLiveReportController extends Controller
         return [0, null];
     }
 
-    private function createFypDiffIfEligible(
+    private function createBonusDiffIfEligible(
         int $karyawanId,
         Carbon $tanggal,
         int $views,
+        int $likes,
         int $targetBonus,
-        ?string $fypLabel,
+        string $jenis,
+        ?string $label,
+        string $fallbackTag,
         ?string $judul,
         ?string $link,
         ?string $platform
@@ -459,7 +622,7 @@ class HostLiveReportController extends Controller
         $alreadyPaid = $link
             ? (int) KontenGaRecord::where('karyawan_id', $karyawanId)
                 ->where('link_konten', $link)
-                ->where('jenis', 'bonus_fyp')
+                ->where('jenis', $jenis)
                 ->where('status', '!=', 'ditolak')
                 ->sum('total_nominal')
             : 0;
@@ -469,14 +632,15 @@ class HostLiveReportController extends Controller
             return 0;
         }
 
-        $prefix = $alreadyPaid > 0 ? '[Upgrade ' . ($fypLabel ?: 'FYP') . '] ' : '[' . ($fypLabel ?: 'Bonus FYP') . '] ';
+        $prefix = $alreadyPaid > 0 ? '[Upgrade ' . ($label ?: $fallbackTag) . '] ' : '[' . ($label ?: $fallbackTag) . '] ';
         KontenGaRecord::create([
             'karyawan_id' => $karyawanId,
             'tanggal' => $tanggal->toDateString(),
             'periode_bulan' => $tanggal->format('Y-m'),
-            'jenis' => 'bonus_fyp',
+            'jenis' => $jenis,
             'jumlah' => 1,
             'views' => $views,
+            'likes' => $likes,
             'nominal_satuan' => $diff,
             'total_nominal' => $diff,
             'judul_atau_link' => $prefix . ($judul ?: '-'),
@@ -495,15 +659,23 @@ class HostLiveReportController extends Controller
         $data = $request->validate([
             'karyawan_id' => ['required', 'exists:karyawan,id'],
             'tanggal' => ['required', 'date'],
-            'jenis' => ['required', 'in:konten,bonus_fyp,tema_konten,tip_ga'],
+            'jenis' => ['required', 'in:konten,bonus_fyp,bonus_likes,tema_konten,tip_ga'],
             'jumlah' => ['required', 'integer', 'min:1'],
             'views' => ['nullable', 'integer', 'min:0'],
+            'likes' => ['nullable', 'integer', 'min:0'],
             'nominal_satuan' => ['required', 'integer', 'min:0'],
             'judul' => ['nullable', 'string', 'max:250'],
             'link_konten' => ['nullable', 'url', 'max:500'],
             'platform' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:pending,disetujui,ditolak'],
         ]);
+
+        if ($data['jenis'] === 'bonus_likes') {
+            $kar = Karyawan::find($data['karyawan_id']);
+            if (!$kar || !$kar->isContentCreator()) {
+                return back()->withErrors(['karyawan_id' => 'Bonus Likes hanya berlaku untuk karyawan Content Creator.'])->withInput();
+            }
+        }
 
         $tgl = Carbon::parse($data['tanggal']);
         $link = isset($data['link_konten']) ? rtrim(trim((string) $data['link_konten']), '/') : null;
@@ -516,6 +688,7 @@ class HostLiveReportController extends Controller
             'jenis' => $data['jenis'],
             'jumlah' => (int) $data['jumlah'],
             'views' => (int) ($data['views'] ?? 0),
+            'likes' => (int) ($data['likes'] ?? 0),
             'nominal_satuan' => (int) $data['nominal_satuan'],
             'total_nominal' => (int) $data['nominal_satuan'] * (int) $data['jumlah'],
             'judul_atau_link' => $data['judul'] ?? null,
@@ -524,12 +697,59 @@ class HostLiveReportController extends Controller
             'status' => $data['status'],
         ]);
 
-        return back()->with('success', 'Data konten/FYP/GA berhasil diperbarui.');
+        return $this->redirectToKontenTab('Data konten/FYP/GA berhasil diperbarui.');
     }
 
     public function destroyKontenGa(KontenGaRecord $record)
     {
         $record->delete();
-        return back()->with('success', 'Data konten/GA dihapus.');
+        return $this->redirectToKontenTab('Data konten/GA dihapus.');
+    }
+
+    public function bulkDestroyKontenGa(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:konten_ga_records,id'],
+        ]);
+
+        $deleted = KontenGaRecord::whereIn('id', $data['ids'])->delete();
+
+        return $this->redirectToKontenTab("{$deleted} data konten/bonus berhasil dihapus.");
+    }
+
+    public function resetKontenGa(Request $request)
+    {
+        $data = $request->validate([
+            'tanggal_dari' => ['required', 'date'],
+            'tanggal_sampai' => ['required', 'date', 'after_or_equal:tanggal_dari'],
+            'karyawan_id' => ['nullable', 'integer', 'exists:karyawan,id'],
+            'jenis' => ['nullable', 'in:konten,bonus_fyp,bonus_likes,tema_konten,tip_ga'],
+        ]);
+
+        $deleted = KontenGaRecord::whereBetween('tanggal', [$data['tanggal_dari'], $data['tanggal_sampai']])
+            ->when(!empty($data['karyawan_id']), fn ($q) => $q->where('karyawan_id', (int) $data['karyawan_id']))
+            ->when(!empty($data['jenis']), fn ($q) => $q->where('jenis', $data['jenis']))
+            ->delete();
+
+        return $this->redirectToKontenTab("Reset selesai: {$deleted} data konten/bonus dihapus.");
+    }
+
+    private function redirectToKontenTab(string $message, array $extraQuery = [])
+    {
+        $query = [];
+        $prev = url()->previous();
+        if ($prev && ($qs = parse_url($prev, PHP_URL_QUERY))) {
+            parse_str($qs, $query);
+        }
+        $query = array_merge($query, $extraQuery);
+
+        if ($prev && str_contains($prev, '/operasional/host-live/laporan')) {
+            $query['tab'] = 'konten';
+            return redirect()->route('host-live.laporan.index', $query)->with('success', $message);
+        }
+
+        unset($query['tab']);
+        return redirect()->route('konten.index', $query)->with('success', $message);
     }
 }

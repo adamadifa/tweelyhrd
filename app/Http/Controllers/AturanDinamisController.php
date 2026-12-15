@@ -75,12 +75,16 @@ class AturanDinamisController extends Controller
         $aktifIds = array_map('intval', (array) $request->input('aktif_ids', []));
 
         foreach (AturanKebijakan::whereNotIn('key', self::HIDDEN_LEGACY_KEYS)->get() as $item) {
-            $newVal = $item->tipe === 'boolean'
-                ? (isset($nilaiMap[$item->id]) ? '1' : '0')
-                : (string) ($nilaiMap[$item->id] ?? $item->nilai);
+            if ($item->tipe === 'boolean') {
+                $item->update([
+                    'nilai' => isset($nilaiMap[$item->id]) ? '1' : '0',
+                    'is_aktif' => true,
+                ]);
+                continue;
+            }
 
             $item->update([
-                'nilai' => $newVal,
+                'nilai' => (string) ($nilaiMap[$item->id] ?? $item->nilai),
                 'is_aktif' => in_array($item->id, $aktifIds, true),
             ]);
         }

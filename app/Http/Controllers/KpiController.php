@@ -52,6 +52,11 @@ class KpiController extends Controller
             'batas_skor' => ['required', 'in:cap_100,unlimited'],
             'sumber_data' => ['required', 'in:manual,absensi_telat,absensi_hadir,host_live_qty,host_live_konten,host_live_tap,host_live_ga,host_kosong,host_hadir,penjualan_perusahaan'],
         ]);
+
+        if ($msg = $this->validateMaxBobot((int) $data['kpi_template_id'], (float) $data['bobot'])) {
+            return back()->withInput()->with('error', $msg);
+        }
+
         $data['is_aktif'] = true;
         KpiTemplateItem::create($data);
 
@@ -69,6 +74,11 @@ class KpiController extends Controller
             'batas_skor' => ['required', 'in:cap_100,unlimited'],
             'sumber_data' => ['required', 'in:manual,absensi_telat,absensi_hadir,host_live_qty,host_live_konten,host_live_tap,host_live_ga,host_kosong,host_hadir,penjualan_perusahaan'],
         ]);
+
+        if ($item->is_aktif && ($msg = $this->validateMaxBobot((int) $item->kpi_template_id, (float) $data['bobot'], (int) $item->id))) {
+            return back()->withInput()->with('error', $msg);
+        }
+
         $item->update($data);
 
         return back()->with('success', 'Indikator KPI diperbarui.');
@@ -76,8 +86,28 @@ class KpiController extends Controller
 
     public function toggleItem(KpiTemplateItem $item)
     {
+        if (!$item->is_aktif && ($msg = $this->validateMaxBobot((int) $item->kpi_template_id, (float) $item->bobot, (int) $item->id))) {
+            return back()->with('error', $msg);
+        }
+
         $item->update(['is_aktif' => !$item->is_aktif]);
         return back()->with('success', 'Status indikator KPI diperbarui.');
+    }
+
+    private function validateMaxBobot(int $templateId, float $newBobot, ?int $excludeItemId = null): ?string
+    {
+        $existingBobot = (float) KpiTemplateItem::where('kpi_template_id', $templateId)
+            ->where('is_aktif', true)
+            ->when($excludeItemId, fn ($q) => $q->where('id', '!=', $excludeItemId))
+            ->sum('bobot');
+
+        if ($existingBobot + $newBobot > 100.001) {
+            $sisa = max(0, round(100 - $existingBobot, 1));
+            $sisaLabel = rtrim(rtrim(number_format($sisa, 1, '.', ''), '0'), '.');
+            return "Total bobot aktif tidak boleh melebihi 100%. Sisa bobot tersedia: {$sisaLabel}%.";
+        }
+
+        return null;
     }
 
     public function destroyItem(KpiTemplateItem $item)

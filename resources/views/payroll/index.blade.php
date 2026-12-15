@@ -7,7 +7,7 @@
 @endphp
 
 @section('content')
-<div class="w-full space-y-3.5" x-data="{ activeTab: '{{ $tab }}', viewMode: 'list' }">
+<div class="w-full space-y-3.5" x-data="{ activeTab: '{{ $tab }}', viewMode: 'table' }">
 
     <!-- 1. PAGE HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
@@ -28,6 +28,17 @@
                 <span class="font-bold text-slate-800">Payroll &amp; Slip Gaji</span>
             </nav>
             <div class="flex flex-wrap items-center gap-1.5">
+                @if($slips->isNotEmpty())
+                    <a href="{{ route('payroll.cetak', ['bulan' => $bulan, 'mode' => $mode]) }}" target="_blank"
+                       class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition cursor-pointer">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-rose-600"></i><span>Cetak Rekap</span>
+                    </a>
+                    <a href="{{ route('payroll.cetak-slip-massal', ['bulan' => $bulan, 'mode' => $mode]) }}" target="_blank"
+                       class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition cursor-pointer"
+                       title="Cetak semua slip gaji sekaligus (4 slip per 1 lembar A4)">
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-pink-600"></i><span>Cetak 4 Slip / A4</span>
+                    </a>
+                @endif
                 @if($period && $period->status === 'draft')
                     <form action="{{ route('payroll.finalize', $period) }}" method="POST" class="inline-flex m-0 p-0">
                         @csrf
@@ -157,42 +168,58 @@
     </div>
 
     <!-- TAB 1: SLIP GAJI (CARD LIST VIEW) -->
-    <div x-show="activeTab === 'slip' && viewMode === 'list'" class="space-y-2">
+    <div x-show="activeTab === 'slip' && viewMode === 'list'" class="space-y-2.5">
         @forelse($slips as $s)
             @php
                 $nama = $s->karyawan->nama_lengkap ?? '-';
                 $initials = collect(explode(' ', trim($nama)))->filter()->take(2)->map(fn ($w) => strtoupper(substr($w, 0, 1)))->implode('');
+                $pendapatanItems = $s->items->where('tipe', 'pendapatan')->values();
+                $potonganItems = $s->items->where('tipe', 'potongan')->values();
                 $pendapatanKotor = $s->gaji_pokok + $s->tunjangan + $s->total_pendapatan_lain;
             @endphp
-            <div class="bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 shadow-2xs hover:shadow-sm hover:border-slate-300/90 transition-all duration-150">
-                <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
-                    <!-- Identitas & Mode -->
-                    <div class="lg:col-span-4 pb-2.5 lg:pb-0 lg:pr-4 flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border border-slate-200/80 bg-slate-50"
-                             style="color: {{ $themeColor1 }};">
-                            {{ $initials ?: 'S' }}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <h3 class="text-[13px] font-bold text-slate-900 truncate mb-0">{{ $nama }}</h3>
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 {{ $s->mode_gaji === 'per_shift_host' ? 'bg-sky-50 text-sky-700 border border-sky-200/70' : 'bg-slate-100 text-slate-700 border border-slate-200/70' }}">
-                                    {{ $s->mode_gaji === 'per_shift_host' ? 'Per Shift' : 'Bulanan' }}
-                                </span>
+            <div x-data="{ openDetail: false }" class="bg-white border border-slate-200/80 rounded-xl shadow-2xs hover:shadow-sm hover:border-slate-300/90 transition-all duration-150 overflow-hidden">
+                <div class="px-4 py-3 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 items-stretch">
+                    <!-- Identitas & Mode + Ringkasan Item Chips -->
+                    <div class="lg:col-span-4 pb-2.5 lg:pb-0 lg:pr-4 flex flex-col justify-center gap-1.5 min-w-0">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border border-slate-200/80 bg-slate-50"
+                                 style="color: {{ $themeColor1 }};">
+                                {{ $initials ?: 'S' }}
                             </div>
-                            <p class="text-[11px] text-slate-500 truncate mt-0.5 mb-0">
-                                {{ $s->karyawan->jabatan->nama_jabatan ?? '-' }} &bull; {{ $s->karyawan->divisi->nama_divisi ?? '-' }}
-                            </p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h3 class="text-[13px] font-bold text-slate-900 truncate mb-0">{{ $nama }}</h3>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 {{ $s->mode_gaji === 'per_shift_host' ? 'bg-sky-50 text-sky-700 border border-sky-200/70' : 'bg-slate-100 text-slate-700 border border-slate-200/70' }}">
+                                        {{ $s->mode_gaji === 'per_shift_host' ? 'Per Shift' : 'Bulanan' }}
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 truncate mt-0.5 mb-0">
+                                    {{ $s->karyawan->jabatan->nama_jabatan ?? '-' }} &bull; {{ $s->karyawan->divisi->nama_divisi ?? '-' }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1">
+                            @foreach($pendapatanItems as $pi)
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-[9.5px] font-semibold" title="{{ $pi->keterangan ?? $pi->nama_item }}">
+                                    +{{ $pi->nama_item }}
+                                </span>
+                            @endforeach
+                            @foreach($potonganItems as $pti)
+                                <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/60 text-[9.5px] font-semibold" title="{{ $pti->keterangan ?? $pti->nama_item }}">
+                                    -{{ $pti->nama_item }}
+                                </span>
+                            @endforeach
                         </div>
                     </div>
 
                     <!-- Rincian Pendapatan & Potongan -->
                     <div class="lg:col-span-4 py-2 lg:py-0 lg:px-4 flex flex-col justify-center gap-1 min-w-0">
                         <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-slate-500">Pendapatan Kotor</span>
+                            <span class="text-slate-500">Pendapatan Kotor ({{ $pendapatanItems->count() }} item)</span>
                             <span class="font-mono-num font-bold text-emerald-600">+Rp {{ number_format($pendapatanKotor, 0, ',', '.') }}</span>
                         </div>
                         <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-slate-500">Total Potongan</span>
+                            <span class="text-slate-500">Total Potongan ({{ $potonganItems->count() }} item)</span>
                             <span class="font-mono-num font-bold text-rose-600">-Rp {{ number_format($s->total_potongan, 0, ',', '.') }}</span>
                         </div>
                         @if($s->penyesuaian_nominal != 0)
@@ -213,11 +240,18 @@
                     </div>
 
                     <!-- Aksi -->
-                    <div class="lg:col-span-2 pt-2.5 lg:pt-0 lg:pl-4 flex items-center justify-between lg:justify-end gap-2">
+                    <div class="lg:col-span-2 pt-2.5 lg:pt-0 lg:pl-4 flex items-center justify-between lg:justify-end gap-1.5">
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $s->status === 'final' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70' : 'bg-amber-50 text-amber-700 border-amber-200/70' }}">
                             {{ strtoupper($s->status) }}
                         </span>
                         <div class="flex items-center gap-1">
+                            <button type="button" @click="openDetail = !openDetail"
+                                    class="h-7 px-2 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                                    :class="openDetail ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80'"
+                                    title="Lihat Rincian Pendapatan & Potongan">
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-150" :class="openDetail ? 'rotate-180' : ''"></i>
+                                <span>Rincian</span>
+                            </button>
                             @if($s->status === 'draft')
                                 <button type="button" class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 flex items-center justify-center transition cursor-pointer btnEditSlip"
                                         data-id="{{ $s->id }}" data-nama="{{ $nama }}"
@@ -232,6 +266,103 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- EXPANDABLE ITEMIZED BREAKDOWN -->
+                <div x-show="openDetail" style="display: none;" class="border-t border-slate-200/80 bg-slate-50/70 px-4 py-3 space-y-3">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <!-- Rincian Pendapatan -->
+                        <div class="rounded-xl bg-white border border-emerald-200/70 overflow-hidden">
+                            <div class="px-3 py-2 bg-emerald-50/80 border-b border-emerald-100 flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
+                                    <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                                    <span>Rincian Pendapatan ({{ $pendapatanItems->count() }})</span>
+                                </span>
+                                <span class="text-xs font-black font-mono-num text-emerald-700">+Rp {{ number_format($pendapatanKotor, 0, ',', '.') }}</span>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                @forelse($pendapatanItems as $pi)
+                                    <div class="px-3 py-2 flex items-start justify-between gap-3 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-bold text-slate-800">{{ $pi->nama_item }}</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono-num text-[9.5px] font-bold">{{ $pi->kode }}</span>
+                                            </div>
+                                            <div class="text-[10.5px] text-slate-500 mt-0.5">
+                                                @if((float)$pi->qty != 1.0)
+                                                    <span class="font-mono-num">{{ rtrim(rtrim(number_format((float)$pi->qty, 2, '.', ''), '0'), '.') }} &times; Rp {{ number_format($pi->nominal_satuan, 0, ',', '.') }}</span>
+                                                @endif
+                                                @if($pi->keterangan)
+                                                    <span class="{{ (float)$pi->qty != 1.0 ? 'ml-1.5 text-slate-400' : '' }}">{{ $pi->keterangan }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <span class="font-mono-num font-bold text-emerald-700 shrink-0">+Rp {{ number_format($pi->subtotal, 0, ',', '.') }}</span>
+                                    </div>
+                                @empty
+                                    <div class="px-3 py-3 text-[11px] text-slate-400 text-center">Tidak ada item pendapatan.</div>
+                                @endforelse
+                            </div>
+                        </div>
+
+                        <!-- Rincian Potongan -->
+                        <div class="rounded-xl bg-white border border-rose-200/70 overflow-hidden">
+                            <div class="px-3 py-2 bg-rose-50/80 border-b border-rose-100 flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-rose-800 flex items-center gap-1.5">
+                                    <i data-lucide="trending-down" class="w-3.5 h-3.5"></i>
+                                    <span>Rincian Potongan ({{ $potonganItems->count() }})</span>
+                                </span>
+                                <span class="text-xs font-black font-mono-num text-rose-700">-Rp {{ number_format($s->total_potongan, 0, ',', '.') }}</span>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                                @forelse($potonganItems as $pti)
+                                    <div class="px-3 py-2 flex items-start justify-between gap-3 text-xs">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-bold text-slate-800">{{ $pti->nama_item }}</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 font-mono-num text-[9.5px] font-bold">{{ $pti->kode }}</span>
+                                            </div>
+                                            <div class="text-[10.5px] text-slate-500 mt-0.5">
+                                                @if((float)$pti->qty != 1.0)
+                                                    <span class="font-mono-num">{{ rtrim(rtrim(number_format((float)$pti->qty, 2, '.', ''), '0'), '.') }} &times; Rp {{ number_format($pti->nominal_satuan, 0, ',', '.') }}</span>
+                                                @endif
+                                                @if($pti->keterangan)
+                                                    <span class="{{ (float)$pti->qty != 1.0 ? 'ml-1.5 text-slate-400' : '' }}">{{ $pti->keterangan }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <span class="font-mono-num font-bold text-rose-600 shrink-0">-Rp {{ number_format($pti->subtotal, 0, ',', '.') }}</span>
+                                    </div>
+                                @empty
+                                    <div class="px-3 py-3 text-[11px] text-slate-400 text-center">Tidak ada potongan pada periode ini.</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Kalkulasi & Catatan -->
+                    <div class="rounded-xl bg-white border border-slate-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div class="flex flex-wrap items-center gap-2 text-slate-600">
+                            <span>Pendapatan: <strong class="font-mono-num text-emerald-700">Rp {{ number_format($pendapatanKotor, 0, ',', '.') }}</strong></span>
+                            <span class="text-slate-300">|</span>
+                            <span>Potongan: <strong class="font-mono-num text-rose-600">-Rp {{ number_format($s->total_potongan, 0, ',', '.') }}</strong></span>
+                            @if($s->penyesuaian_nominal != 0)
+                                <span class="text-slate-300">|</span>
+                                <span>Penyesuaian{{ $s->penyesuaian_alasan ? ' (' . $s->penyesuaian_alasan . ')' : '' }}:
+                                    <strong class="font-mono-num {{ $s->penyesuaian_nominal > 0 ? 'text-emerald-700' : 'text-rose-600' }}">
+                                        {{ $s->penyesuaian_nominal > 0 ? '+' : '' }}Rp {{ number_format($s->penyesuaian_nominal, 0, ',', '.') }}
+                                    </strong>
+                                </span>
+                            @endif
+                            @if($s->catatan_evaluasi)
+                                <span class="text-slate-300">|</span>
+                                <span class="text-slate-500">Catatan: <em>{{ $s->catatan_evaluasi }}</em></span>
+                            @endif
+                        </div>
+                        <div class="font-bold text-slate-900">
+                            Gaji Bersih: <span class="font-mono-num text-sm font-black">Rp {{ number_format($s->gaji_bersih, 0, ',', '.') }}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
         @empty
             <div class="py-12 text-center bg-white rounded-xl border border-slate-200/80 shadow-2xs">
@@ -242,70 +373,238 @@
         @endforelse
     </div>
 
-    <!-- TAB 1: SLIP GAJI (TABLE VIEW) -->
-    <div x-show="activeTab === 'slip' && viewMode === 'table'" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden" style="display: none;">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse whitespace-nowrap">
-                <thead>
-                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
-                        <th colspan="9" class="px-3.5 py-2">
-                            <span class="text-xs font-bold flex items-center gap-2"><i data-lucide="receipt" class="w-3.5 h-3.5"></i> Rekap Slip Gaji Periode {{ $bulan }}</span>
-                        </th>
-                    </tr>
-                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
-                        <th class="py-2 px-3">Karyawan</th>
-                        <th class="py-2 px-3 text-center">Mode</th>
-                        <th class="py-2 px-3 text-right">Gaji Pokok / Shift</th>
-                        <th class="py-2 px-3 text-right">Tunjangan</th>
-                        <th class="py-2 px-3 text-right">Potongan</th>
-                        <th class="py-2 px-3 text-right">Penyesuaian</th>
-                        <th class="py-2 px-3 text-right">Gaji Bersih</th>
-                        <th class="py-2 px-3 text-center">KPI</th>
-                        <th class="py-2 px-3 text-center w-24">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 text-xs">
-                    @forelse($slips as $s)
-                        <tr class="hover:bg-slate-50/80">
-                            <td class="py-1.5 px-3 font-semibold text-slate-800">
-                                {{ $s->karyawan->nama_lengkap ?? '-' }}
-                                <span class="text-[10.5px] text-slate-400 block">{{ $s->karyawan->divisi->nama_divisi ?? '-' }} · {{ $s->karyawan->jabatan->nama_jabatan ?? '-' }}</span>
-                            </td>
-                            <td class="py-1.5 px-3 text-center">
-                                <span class="px-2 py-0.5 rounded text-[10.5px] font-bold {{ $s->mode_gaji === 'per_shift_host' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700' }}">
-                                    {{ $s->mode_gaji === 'per_shift_host' ? 'Per Shift' : 'Bulanan' }}
-                                </span>
-                            </td>
-                            <td class="py-1.5 px-3 text-right font-mono-num">Rp {{ number_format($s->gaji_pokok, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num">Rp {{ number_format($s->tunjangan, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num text-rose-600">-Rp {{ number_format($s->total_potongan, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num {{ $s->penyesuaian_nominal < 0 ? 'text-rose-600' : ($s->penyesuaian_nominal > 0 ? 'text-emerald-600' : 'text-slate-400') }}">
-                                {{ $s->penyesuaian_nominal >= 0 ? '+' : '' }}Rp {{ number_format($s->penyesuaian_nominal, 0, ',', '.') }}
-                            </td>
-                            <td class="py-1.5 px-3 text-right font-mono-num font-extrabold text-slate-900">Rp {{ number_format($s->gaji_bersih, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-center font-mono-num font-bold">{{ $s->nilai_kpi ?? '-' }}</td>
-                            <td class="py-1.5 px-3">
-                                <div class="flex items-center justify-center gap-1">
-                                    @if($s->status === 'draft')
-                                        <button type="button" class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center cursor-pointer btnEditSlip"
-                                                data-id="{{ $s->id }}" data-nama="{{ $s->karyawan->nama_lengkap ?? '-' }}"
-                                                data-peny="{{ $s->penyesuaian_nominal }}" data-alasan="{{ $s->penyesuaian_alasan }}"
-                                                data-kpi="{{ $s->nilai_kpi }}" data-catatan="{{ $s->catatan_evaluasi }}" title="Evaluasi & Penyesuaian">
-                                            <i data-lucide="pencil" class="w-3 h-3"></i>
-                                        </button>
-                                    @endif
-                                    <a href="{{ route('payroll.pdf', $s) }}" target="_blank" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center" title="Cetak Slip PDF">
-                                        <i data-lucide="printer" class="w-3 h-3"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="9" class="py-8 text-center text-slate-400 text-xs">Belum ada slip gaji untuk periode {{ $bulan }}.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <!-- TAB 1: SLIP GAJI (TABLE VIEW PER KATEGORI + KOMPONEN) -->
+    <div x-show="activeTab === 'slip' && viewMode === 'table'" class="space-y-4">
+        @php
+            $hasAnyCategorySlip = $categoryTables->contains(fn ($ct) => $ct['slips']->isNotEmpty());
+        @endphp
+
+        @if(!$hasAnyCategorySlip)
+            <div class="py-12 text-center bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2"><i data-lucide="receipt" class="w-5 h-5"></i></div>
+                <h4 class="text-sm font-bold text-slate-800">Belum ada slip gaji periode {{ $bulan }}</h4>
+                <p class="text-xs text-slate-400 mt-0.5">Klik <strong>Generate Payroll</strong> di kanan atas untuk menghitung gaji.</p>
+            </div>
+        @else
+            @foreach($categoryTables as $ct)
+                @if($ct['slips']->isNotEmpty())
+                    @php
+                        $pendCols = $ct['pendapatan_cols'];
+                        $potCols = $ct['potongan_cols'];
+                        $totalCols = 1 + ($ct['include_gp'] ? 1 : 0) + count($pendCols) + 1 + count($potCols) + 1 + 4;
+                        $sumGp = $ct['slips']->sum('gaji_pokok');
+                        $sumPendTotal = $ct['slips']->sum(fn ($s) => $s->gaji_pokok + $s->tunjangan + $s->total_pendapatan_lain);
+                        $sumPotTotal = $ct['slips']->sum('total_potongan');
+                        $sumPeny = $ct['slips']->sum('penyesuaian_nominal');
+                        $sumBersih = $ct['slips']->sum('gaji_bersih');
+                        $sumByPendKode = [];
+                        $sumByPotKode = [];
+                        foreach ($ct['slips'] as $sl) {
+                            foreach ($sl->items as $it) {
+                                $k = $it->kode ?: $it->nama_item;
+                                if ($it->tipe === 'pendapatan') {
+                                    $sumByPendKode[$k] = ($sumByPendKode[$k] ?? 0) + (int) $it->subtotal;
+                                } elseif ($it->tipe === 'potongan') {
+                                    $sumByPotKode[$k] = ($sumByPotKode[$k] ?? 0) + (int) $it->subtotal;
+                                }
+                            }
+                        }
+                    @endphp
+                    <div class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse whitespace-nowrap">
+                                <thead>
+                                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
+                                        <th colspan="{{ $totalCols }}" class="px-3.5 py-2.5">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex items-center gap-2">
+                                                    <i data-lucide="layers" class="w-3.5 h-3.5 text-white/85"></i>
+                                                    <span class="text-xs font-bold">{{ $ct['title'] }}</span>
+                                                    <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">{{ $ct['badge'] }}</span>
+                                                </div>
+                                                <div class="flex items-center gap-3 text-[11px] font-mono-num">
+                                                    <span class="text-white/85">{{ $ct['slips']->count() }} Karyawan</span>
+                                                    <span class="px-2 py-0.5 rounded bg-white/20 font-bold">Total Bersih: Rp {{ number_format($sumBersih, 0, ',', '.') }}</span>
+                                                </div>
+                                            </div>
+                                        </th>
+                                    </tr>
+                                    <tr class="text-[10.5px] font-bold uppercase tracking-wider text-white/95" style="background-color: {{ $themeColor2 }};">
+                                        <th class="py-2 px-3 sticky left-0 z-10 border-r border-white/15" style="background-color: {{ $themeColor2 }};">Karyawan</th>
+                                        @if($ct['include_gp'])
+                                            <th class="py-2 px-3 text-right bg-emerald-900/20">Gaji Pokok</th>
+                                        @endif
+                                        @foreach($pendCols as $pKode => $pNama)
+                                            <th class="py-2 px-3 text-right bg-emerald-900/20">+ {{ $pNama }}</th>
+                                        @endforeach
+                                        <th class="py-2 px-3 text-right bg-emerald-900/35 border-r border-white/15">Total Pendapatan</th>
+                                        @foreach($potCols as $ptKode => $ptNama)
+                                            <th class="py-2 px-3 text-right bg-rose-950/25">- {{ $ptNama }}</th>
+                                        @endforeach
+                                        <th class="py-2 px-3 text-right bg-rose-950/40 border-r border-white/15">Total Potongan</th>
+                                        <th class="py-2 px-3 text-right">Penyesuaian</th>
+                                        <th class="py-2 px-3 text-right">Gaji Bersih</th>
+                                        <th class="py-2 px-3 text-center">KPI</th>
+                                        <th class="py-2 px-3 text-center w-24">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-xs">
+                                    @foreach($ct['slips'] as $s)
+                                        @php
+                                            $pendMap = $s->items->where('tipe', 'pendapatan')->groupBy(fn ($it) => $it->kode ?: $it->nama_item);
+                                            $potMap = $s->items->where('tipe', 'potongan')->groupBy(fn ($it) => $it->kode ?: $it->nama_item);
+                                            $pendapatanKotor = $s->gaji_pokok + $s->tunjangan + $s->total_pendapatan_lain;
+                                            $detailItemsJson = $s->items->map(fn ($it) => [
+                                                'tipe' => $it->tipe,
+                                                'kode' => $it->kode,
+                                                'nama_item' => $it->nama_item,
+                                                'qty' => (float) $it->qty,
+                                                'nominal_satuan' => (int) $it->nominal_satuan,
+                                                'subtotal' => (int) $it->subtotal,
+                                                'keterangan' => $it->keterangan,
+                                            ])->values();
+                                        @endphp
+                                        <tr class="hover:bg-slate-50/80 transition">
+                                            <td class="py-2 px-3 font-semibold text-slate-800 sticky left-0 z-10 bg-white border-r border-slate-100">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span>{{ $s->karyawan->nama_lengkap ?? '-' }}</span>
+                                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold {{ $s->status === 'final' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
+                                                        {{ strtoupper($s->status) }}
+                                                    </span>
+                                                </div>
+                                                <span class="text-[10px] text-slate-400 block">{{ $s->karyawan->jabatan->nama_jabatan ?? '-' }} · {{ $s->karyawan->divisi->nama_divisi ?? '-' }}</span>
+                                            </td>
+
+                                            @if($ct['include_gp'])
+                                                <td class="py-2 px-3 text-right font-mono-num text-slate-800">
+                                                    @if($s->gaji_pokok > 0)
+                                                        <button type="button" class="btnKomponenDetail hover:underline cursor-pointer text-right"
+                                                                data-url="{{ route('payroll.slip.komponen-detail', $s) }}" data-kode="GAJI-POKOK">
+                                                            Rp {{ number_format($s->gaji_pokok, 0, ',', '.') }}
+                                                        </button>
+                                                    @else
+                                                        <span class="text-slate-300">-</span>
+                                                    @endif
+                                                </td>
+                                            @endif
+
+                                            @foreach($pendCols as $pKode => $pNama)
+                                                @php
+                                                    $rows = $pendMap->get($pKode, collect());
+                                                    $val = (int) $rows->sum('subtotal');
+                                                    $ket = $rows->pluck('keterangan')->filter()->implode(', ');
+                                                @endphp
+                                                <td class="py-2 px-3 text-right font-mono-num {{ $val > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-300' }}" title="{{ $ket }}">
+                                                    @if($val > 0)
+                                                        <button type="button" class="btnKomponenDetail hover:underline cursor-pointer text-right block ml-auto"
+                                                                data-url="{{ route('payroll.slip.komponen-detail', $s) }}" data-kode="{{ $pKode }}">
+                                                            <div>Rp {{ number_format($val, 0, ',', '.') }}</div>
+                                                            @if($ket)
+                                                                <div class="text-[9.5px] font-sans font-normal text-slate-400 truncate max-w-[140px] ml-auto">{{ $ket }}</div>
+                                                            @endif
+                                                        </button>
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </td>
+                                            @endforeach
+
+                                            <td class="py-2 px-3 text-right font-mono-num font-bold text-emerald-700 bg-emerald-50/40 border-r border-slate-100">
+                                                Rp {{ number_format($pendapatanKotor, 0, ',', '.') }}
+                                            </td>
+
+                                            @foreach($potCols as $ptKode => $ptNama)
+                                                @php
+                                                    $rows = $potMap->get($ptKode, collect());
+                                                    $val = (int) $rows->sum('subtotal');
+                                                    $ket = $rows->pluck('keterangan')->filter()->implode(', ');
+                                                @endphp
+                                                <td class="py-2 px-3 text-right font-mono-num {{ $val > 0 ? 'text-rose-600 font-semibold' : 'text-slate-300' }}" title="{{ $ket }}">
+                                                    @if($val > 0)
+                                                        <button type="button" class="btnKomponenDetail hover:underline cursor-pointer text-right block ml-auto"
+                                                                data-url="{{ route('payroll.slip.komponen-detail', $s) }}" data-kode="{{ $ptKode }}">
+                                                            <div>-Rp {{ number_format($val, 0, ',', '.') }}</div>
+                                                            @if($ket)
+                                                                <div class="text-[9.5px] font-sans font-normal text-rose-400 truncate max-w-[160px] ml-auto">{{ $ket }}</div>
+                                                            @endif
+                                                        </button>
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </td>
+                                            @endforeach
+
+                                            <td class="py-2 px-3 text-right font-mono-num font-bold text-rose-600 bg-rose-50/40 border-r border-slate-100">
+                                                -Rp {{ number_format($s->total_potongan, 0, ',', '.') }}
+                                            </td>
+
+                                            <td class="py-2 px-3 text-right font-mono-num {{ $s->penyesuaian_nominal < 0 ? 'text-rose-600' : ($s->penyesuaian_nominal > 0 ? 'text-emerald-600' : 'text-slate-400') }}" title="{{ $s->penyesuaian_alasan }}">
+                                                {{ $s->penyesuaian_nominal >= 0 ? '+' : '' }}Rp {{ number_format($s->penyesuaian_nominal, 0, ',', '.') }}
+                                            </td>
+                                            <td class="py-2 px-3 text-right font-mono-num font-black text-slate-900">
+                                                Rp {{ number_format($s->gaji_bersih, 0, ',', '.') }}
+                                            </td>
+                                            <td class="py-2 px-3 text-center font-mono-num font-bold">{{ $s->nilai_kpi ?? '-' }}</td>
+                                            <td class="py-2 px-3">
+                                                <div class="flex items-center justify-center gap-1">
+                                                    <button type="button" class="w-6 h-6 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-600 flex items-center justify-center cursor-pointer btnDetailSlip"
+                                                            title="Detail Rincian Gaji & Potongan"
+                                                            data-nama="{{ $s->karyawan->nama_lengkap ?? '-' }}"
+                                                            data-jabatan="{{ ($s->karyawan->jabatan->nama_jabatan ?? '-') . ' · ' . ($s->karyawan->divisi->nama_divisi ?? '-') }}"
+                                                            data-mode="{{ $s->mode_gaji === 'per_shift_host' ? 'Per Shift' : 'Bulanan' }}"
+                                                            data-pendapatan-kotor="{{ $pendapatanKotor }}"
+                                                            data-potongan-total="{{ $s->total_potongan }}"
+                                                            data-peny="{{ $s->penyesuaian_nominal }}"
+                                                            data-alasan="{{ $s->penyesuaian_alasan }}"
+                                                            data-bersih="{{ $s->gaji_bersih }}"
+                                                            data-catatan="{{ $s->catatan_evaluasi }}"
+                                                            data-pdf="{{ route('payroll.pdf', $s) }}"
+                                                            data-items='@json($detailItemsJson)'>
+                                                        <i data-lucide="eye" class="w-3 h-3"></i>
+                                                    </button>
+                                                    @if($s->status === 'draft')
+                                                        <button type="button" class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center cursor-pointer btnEditSlip"
+                                                                data-id="{{ $s->id }}" data-nama="{{ $s->karyawan->nama_lengkap ?? '-' }}"
+                                                                data-peny="{{ $s->penyesuaian_nominal }}" data-alasan="{{ $s->penyesuaian_alasan }}"
+                                                                data-kpi="{{ $s->nilai_kpi }}" data-catatan="{{ $s->catatan_evaluasi }}" title="Evaluasi & Penyesuaian">
+                                                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                                                        </button>
+                                                    @endif
+                                                    <a href="{{ route('payroll.pdf', $s) }}" target="_blank" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center" title="Cetak Slip PDF">
+                                                        <i data-lucide="printer" class="w-3 h-3"></i>
+                                                    </a>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-slate-50 border-t border-slate-200/80 text-xs font-bold">
+                                        <td class="py-2.5 px-3 sticky left-0 z-10 bg-slate-50 border-r border-slate-200/80 text-slate-700 uppercase text-[10.5px]">
+                                            Total {{ $ct['title'] }}
+                                        </td>
+                                        @if($ct['include_gp'])
+                                            <td class="py-2.5 px-3 text-right font-mono-num text-slate-900">Rp {{ number_format($sumGp, 0, ',', '.') }}</td>
+                                        @endif
+                                        @foreach($pendCols as $pKode => $pNama)
+                                            <td class="py-2.5 px-3 text-right font-mono-num text-emerald-700">Rp {{ number_format($sumByPendKode[$pKode] ?? 0, 0, ',', '.') }}</td>
+                                        @endforeach
+                                        <td class="py-2.5 px-3 text-right font-mono-num text-emerald-800 bg-emerald-50/70 border-r border-slate-200/70">Rp {{ number_format($sumPendTotal, 0, ',', '.') }}</td>
+                                        @foreach($potCols as $ptKode => $ptNama)
+                                            <td class="py-2.5 px-3 text-right font-mono-num text-rose-600">-Rp {{ number_format($sumByPotKode[$ptKode] ?? 0, 0, ',', '.') }}</td>
+                                        @endforeach
+                                        <td class="py-2.5 px-3 text-right font-mono-num text-rose-700 bg-rose-50/70 border-r border-slate-200/70">-Rp {{ number_format($sumPotTotal, 0, ',', '.') }}</td>
+                                        <td class="py-2.5 px-3 text-right font-mono-num text-slate-700">{{ $sumPeny >= 0 ? '+' : '' }}Rp {{ number_format($sumPeny, 0, ',', '.') }}</td>
+                                        <td class="py-2.5 px-3 text-right font-mono-num font-black text-slate-900">Rp {{ number_format($sumBersih, 0, ',', '.') }}</td>
+                                        <td colspan="2" class="py-2.5 px-3"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                @endif
+            @endforeach
+        @endif
     </div>
 
     <!-- TAB 2: MASTER GAJI POKOK & TUNJANGAN -->
@@ -543,10 +842,124 @@
         </div>
     </div>
 </div>
+
+<!-- MODAL DETAIL RINCIAN SLIP GAJI -->
+<div class="modal fade" id="modalDetailSlip" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 text-white flex items-center justify-between"
+                 style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                <div>
+                    <h5 class="modal-title text-sm font-bold mb-0" id="detailSlipNama">Rincian Slip Gaji</h5>
+                    <p class="text-[11px] text-white/80 mb-0" id="detailSlipMeta"></p>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-white/80 hover:bg-white/20 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="modal-body p-5 bg-slate-50/70 space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="rounded-xl bg-white border border-emerald-200/70 overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-emerald-50/90 border-b border-emerald-100 flex items-center justify-between">
+                            <span class="text-xs font-bold text-emerald-800">Rincian Pendapatan</span>
+                            <span class="text-xs font-black font-mono-num text-emerald-700" id="detailPendapatanTotal">Rp 0</span>
+                        </div>
+                        <div class="divide-y divide-slate-100" id="detailPendapatanList"></div>
+                    </div>
+                    <div class="rounded-xl bg-white border border-rose-200/70 overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-rose-50/90 border-b border-rose-100 flex items-center justify-between">
+                            <span class="text-xs font-bold text-rose-800">Rincian Potongan</span>
+                            <span class="text-xs font-black font-mono-num text-rose-700" id="detailPotonganTotal">Rp 0</span>
+                        </div>
+                        <div class="divide-y divide-slate-100" id="detailPotonganList"></div>
+                    </div>
+                </div>
+                <div class="rounded-xl bg-white border border-slate-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="text-slate-600 space-y-0.5" id="detailRingkasanExtra"></div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <span class="block text-[10px] uppercase font-bold text-slate-400">Gaji Bersih</span>
+                            <span class="text-base font-black font-mono-num text-slate-900" id="detailGajiBersih">Rp 0</span>
+                        </div>
+                        <a href="#" target="_blank" id="detailSlipPdf" class="h-[34px] px-3.5 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5" style="background-color: {{ $themeColor1 }};">
+                            <i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Cetak PDF</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETAIL KOMPONEN PAYROLL (CLICKABLE CELL) -->
+<div class="modal fade" id="modalDetailKomponenPayroll" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 text-white flex items-center justify-between"
+                 style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                <div>
+                    <h5 class="modal-title text-sm font-bold mb-0" id="kompDetailTitle">Detail Komponen</h5>
+                    <p class="text-[11px] text-white/80 mb-0" id="kompDetailSubtitle"></p>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-white/80 hover:bg-white/20 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="modal-body p-4 bg-white space-y-3 max-h-[70vh] overflow-y-auto">
+                <div id="kompDetailSummary" class="hidden rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600 font-medium"></div>
+                <div id="kompDetailBody"></div>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('myscript')
 <script>
+    $(document).on('click', '.btnKomponenDetail', function () {
+        const url = $(this).data('url');
+        const kode = $(this).data('kode');
+        const modalEl = document.getElementById('modalDetailKomponenPayroll');
+        $('#kompDetailTitle').text('Memuat detail...');
+        $('#kompDetailSubtitle').text('');
+        $('#kompDetailSummary').addClass('hidden').text('');
+        $('#kompDetailBody').html('<div class="py-8 text-center text-xs text-slate-400">Mengambil rincian perhitungan...</div>');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+        $.getJSON(url, { kode: kode })
+            .done(function (res) {
+                $('#kompDetailTitle').text(res.title || 'Detail Komponen');
+                $('#kompDetailSubtitle').text(res.subtitle || '');
+                if (res.summary) {
+                    $('#kompDetailSummary').removeClass('hidden').text(res.summary);
+                }
+                const cols = res.columns || [];
+                const rows = res.rows || [];
+                if (!rows.length) {
+                    $('#kompDetailBody').html('<div class="py-6 text-center text-xs text-slate-400">Tidak ada rincian data untuk komponen ini.</div>');
+                    return;
+                }
+                let html = '<div class="overflow-x-auto rounded-xl border border-slate-200/80"><table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-50 border-b border-slate-200 text-[10.5px] font-bold uppercase text-slate-500">';
+                cols.forEach(function (c) {
+                    html += '<th class="py-2 px-3">' + $('<div>').text(c).html() + '</th>';
+                });
+                html += '</tr></thead><tbody class="divide-y divide-slate-100">';
+                rows.forEach(function (row) {
+                    html += '<tr class="hover:bg-slate-50/70">';
+                    row.forEach(function (cell, idx) {
+                        const isLast = idx === row.length - 1;
+                        html += '<td class="py-2 px-3 ' + (isLast ? 'font-mono-num font-bold text-slate-900' : 'text-slate-700') + '">' + $('<div>').text(cell).html() + '</td>';
+                    });
+                    html += '</tr>';
+                });
+                html += '</tbody></table></div>';
+                $('#kompDetailBody').html(html);
+            })
+            .fail(function () {
+                $('#kompDetailBody').html('<div class="py-6 text-center text-xs text-rose-600">Gagal memuat detail komponen.</div>');
+            });
+    });
+
     function resetMtForm() {
         $('#formJenisTunjangan').attr('action', '{{ route('payroll.tunjangan.store') }}');
         $('#mtMethod').val('POST');
@@ -569,6 +982,68 @@
         window.setMoneyVal('#mt_nominal', d.nominal);
         $('#btnMtLabel').text('Simpan Perubahan');
         $('#btnResetMt').removeClass('hidden');
+    });
+
+    function fmtRpId(n) {
+        return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    function renderSlipItems(items, isPotongan) {
+        if (!items.length) {
+            return '<div class="px-3.5 py-4 text-[11px] text-slate-400 text-center">'
+                + (isPotongan ? 'Tidak ada potongan pada periode ini.' : 'Tidak ada item pendapatan.')
+                + '</div>';
+        }
+        return items.map(function (it) {
+            const qtyLine = it.qty !== 1 ? '<span class="font-mono-num">' + it.qty + ' &times; ' + fmtRpId(it.nominal_satuan) + '</span>' : '';
+            const ketLine = it.keterangan ? '<span class="' + (qtyLine ? 'ml-1.5 text-slate-400' : '') + '">' + $('<div>').text(it.keterangan).html() + '</span>' : '';
+            const subColor = isPotongan ? 'text-rose-600' : 'text-emerald-700';
+            const prefix = isPotongan ? '-' : '+';
+            const badgeCls = isPotongan ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500';
+            return '<div class="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs">'
+                + '<div class="min-w-0">'
+                + '<div class="flex items-center gap-1.5 flex-wrap">'
+                + '<span class="font-bold text-slate-800">' + $('<div>').text(it.nama_item).html() + '</span>'
+                + '<span class="px-1.5 py-0.5 rounded ' + badgeCls + ' font-mono-num text-[9.5px] font-bold">' + $('<div>').text(it.kode || '').html() + '</span>'
+                + '</div>'
+                + ((qtyLine || ketLine) ? '<div class="text-[10.5px] text-slate-500 mt-0.5">' + qtyLine + ketLine + '</div>' : '')
+                + '</div>'
+                + '<span class="font-mono-num font-bold ' + subColor + ' shrink-0">' + prefix + fmtRpId(it.subtotal) + '</span>'
+                + '</div>';
+        }).join('');
+    }
+
+    $(document).on('click', '.btnDetailSlip', function () {
+        const btn = $(this);
+        const items = btn.data('items') || [];
+        const pendItems = items.filter(i => i.tipe === 'pendapatan');
+        const potItems = items.filter(i => i.tipe === 'potongan');
+
+        $('#detailSlipNama').text('Rincian Slip: ' + btn.data('nama'));
+        $('#detailSlipMeta').text(btn.data('jabatan') + ' • ' + btn.data('mode'));
+        $('#detailPendapatanTotal').text('+' + fmtRpId(btn.data('pendapatanKotor')));
+        $('#detailPotonganTotal').text('-' + fmtRpId(btn.data('potonganTotal')));
+        $('#detailPendapatanList').html(renderSlipItems(pendItems, false));
+        $('#detailPotonganList').html(renderSlipItems(potItems, true));
+
+        const peny = Number(btn.data('peny') || 0);
+        const alasan = btn.data('alasan') || '';
+        const catatan = btn.data('catatan') || '';
+        let extra = '';
+        if (peny !== 0) {
+            extra += '<div>Penyesuaian' + (alasan ? ' (' + $('<div>').text(alasan).html() + ')' : '') + ': <strong class="font-mono-num">' + (peny > 0 ? '+' : '') + fmtRpId(peny) + '</strong></div>';
+        }
+        if (catatan) {
+            extra += '<div>Catatan: <em>' + $('<div>').text(catatan).html() + '</em></div>';
+        }
+        if (!extra) {
+            extra = '<div class="text-slate-400">Tidak ada penyesuaian manual atau catatan evaluasi.</div>';
+        }
+        $('#detailRingkasanExtra').html(extra);
+        $('#detailGajiBersih').text(fmtRpId(btn.data('bersih')));
+        $('#detailSlipPdf').attr('href', btn.data('pdf'));
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetailSlip')).show();
     });
 
     $(document).on('click', '.btnEditSlip', function () {
