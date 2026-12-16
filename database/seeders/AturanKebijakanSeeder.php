@@ -334,6 +334,7 @@ class AturanKebijakanSeeder extends Seeder
                 'nilai' => 'total_penghasilan',
                 'opsi' => [
                     'total_penghasilan' => 'Total Penghasilan (Gaji Pokok + Tunjangan + Bonus)',
+                    'total_pendapatan' => 'Total Pendapatan (Seluruh Pendapatan termasuk Fee CC)',
                     'gaji_pokok' => 'Gaji Pokok Saja',
                 ],
                 'is_aktif' => true,

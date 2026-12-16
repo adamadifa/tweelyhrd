@@ -424,10 +424,65 @@ class PayrollController extends Controller
                         ->where('periode_bulan', $bulan)
                         ->where('status', 'disetujui')
                         ->sum('total_nominal');
-                    $basisNominal = $basisPotonganMode === 'total_penghasilan'
-                        ? ($gajiPokok + $tunjangan + $bonusNonHost)
-                        : $gajiPokok;
-                    $tarifHarian = (int) round($basisNominal / $pembagi);
+                    $qtyLiveDasar = (float) HostLiveReport::where('karyawan_id', $kar->id)
+                        ->where('status', 'disetujui')
+                        ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                        ->sum('qty_efektif');
+                    $ratePcsDasar = $qtyLiveDasar > 0
+                        ? (int) (AturanKompensasi::where('kode', 'BONUS-JUAL-HOST')->where('is_aktif', true)->value('nominal') ?? 100)
+                        : 0;
+                    $insentifLiveDasar = $qtyLiveDasar > 0 ? (int) round($qtyLiveDasar * $ratePcsDasar) : 0;
+
+                    $basisDasar = match ($basisPotonganMode) {
+                        'total_pendapatan' => ($gajiPokok + $tunjangan + $bonusNonHost + $insentifLiveDasar),
+                        'total_penghasilan' => ($gajiPokok + $tunjangan + $bonusNonHost),
+                        default => $gajiPokok,
+                    };
+                    $tarifHarian = (int) round($basisDasar / $pembagi);
+
+                    // Rekap Mingguan Content Creator (kurang hari potong, lebih hari tambah fee)
+                    $subCcLebih = 0;
+                    $ccKurang = 0;
+                    if ($kar->isContentCreator() && $tarifHarian > 0) {
+                        $ccRes = $ccEval['by_karyawan'][$kar->id] ?? ['mingguan' => [], 'total_kurang' => 0, 'total_lebih' => 0];
+                        $hasAnyPresensi = collect($ccRes['mingguan'])->sum('hadir') > 0;
+                        if ($hasAnyPresensi) {
+                            $ccKurang = (int) $ccRes['total_kurang'];
+                            $ccLebih = (int) $ccRes['total_lebih'];
+                            if ($ccLebih > 0) {
+                                $subCcLebih = $ccLebih * $tarifHarian;
+                                $pendapatanLain += $subCcLebih;
+                                $items[] = [
+                                    'tipe' => 'pendapatan',
+                                    'kode' => 'CC-LEBIH',
+                                    'nama_item' => 'Fee Kelebihan Hari CC',
+                                    'qty' => $ccLebih,
+                                    'nominal_satuan' => $tarifHarian,
+                                    'subtotal' => $subCcLebih,
+                                    'keterangan' => "Lebih dari target {$ccTargetMinggu} hr/mgg",
+                                ];
+                            }
+                        }
+                    }
+
+                    $basisPotongNominal = $basisPotonganMode === 'total_pendapatan'
+                        ? ($basisDasar + $subCcLebih)
+                        : $basisDasar;
+                    $tarifHarianPotong = (int) round($basisPotongNominal / $pembagi);
+
+                    if ($ccKurang > 0 && $tarifHarianPotong > 0) {
+                        $subCcKurang = $ccKurang * $tarifHarianPotong;
+                        $potonganTotal += $subCcKurang;
+                        $items[] = [
+                            'tipe' => 'potongan',
+                            'kode' => 'POT-CC',
+                            'nama_item' => 'Potongan Kurang Hari CC',
+                            'qty' => $ccKurang,
+                            'nominal_satuan' => $tarifHarianPotong,
+                            'subtotal' => $subCcKurang,
+                            'keterangan' => "Kurang dari target {$ccTargetMinggu} hr/mgg",
+                        ];
+                    }
 
                     // Engine Potongan Ketidakhadiran (Alpha + Izin potong + Sakit surat dokter > batas)
                     $alphaCount = Presensi::where('karyawan_id', $kar->id)
@@ -461,54 +516,18 @@ class PayrollController extends Controller
                     }
 
                     $totalHariPotong = $alphaCount + $izinPotongHari;
-                    if ($totalHariPotong > 0 && $tarifHarian > 0) {
-                        $subPotongAbsen = (int) round($totalHariPotong * $tarifHarian);
+                    if ($totalHariPotong > 0 && $tarifHarianPotong > 0) {
+                        $subPotongAbsen = (int) round($totalHariPotong * $tarifHarianPotong);
                         $potonganTotal += $subPotongAbsen;
                         $items[] = [
                             'tipe' => 'potongan',
                             'kode' => 'POT-ABSEN',
                             'nama_item' => 'Potongan Ketidakhadiran',
                             'qty' => $totalHariPotong,
-                            'nominal_satuan' => $tarifHarian,
+                            'nominal_satuan' => $tarifHarianPotong,
                             'subtotal' => $subPotongAbsen,
                             'keterangan' => "Alpha: {$alphaCount} hr, Izin/Sakit potong: {$izinPotongHari} hr (÷{$pembagi} hr)",
                         ];
-                    }
-
-                    // Rekap Mingguan Content Creator (kurang hari potong, lebih hari tambah fee)
-                    if ($kar->isContentCreator() && $tarifHarian > 0) {
-                        $ccRes = $ccEval['by_karyawan'][$kar->id] ?? ['mingguan' => [], 'total_kurang' => 0, 'total_lebih' => 0];
-                        $hasAnyPresensi = collect($ccRes['mingguan'])->sum('hadir') > 0;
-                        if ($hasAnyPresensi) {
-                            $ccKurang = (int) $ccRes['total_kurang'];
-                            $ccLebih = (int) $ccRes['total_lebih'];
-                            if ($ccKurang > 0) {
-                                $subCcKurang = $ccKurang * $tarifHarian;
-                                $potonganTotal += $subCcKurang;
-                                $items[] = [
-                                    'tipe' => 'potongan',
-                                    'kode' => 'POT-CC',
-                                    'nama_item' => 'Potongan Kurang Hari CC',
-                                    'qty' => $ccKurang,
-                                    'nominal_satuan' => $tarifHarian,
-                                    'subtotal' => $subCcKurang,
-                                    'keterangan' => "Kurang dari target {$ccTargetMinggu} hr/mgg",
-                                ];
-                            }
-                            if ($ccLebih > 0) {
-                                $subCcLebih = $ccLebih * $tarifHarian;
-                                $pendapatanLain += $subCcLebih;
-                                $items[] = [
-                                    'tipe' => 'pendapatan',
-                                    'kode' => 'CC-LEBIH',
-                                    'nama_item' => 'Fee Kelebihan Hari CC',
-                                    'qty' => $ccLebih,
-                                    'nominal_satuan' => $tarifHarian,
-                                    'subtotal' => $subCcLebih,
-                                    'keterangan' => "Lebih dari target {$ccTargetMinggu} hr/mgg",
-                                ];
-                            }
-                        }
                     }
                 }
 
