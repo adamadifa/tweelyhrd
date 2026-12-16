@@ -284,6 +284,10 @@ class MobilePortalController extends Controller
             }
         }
 
+        if ($err = $this->validateRadiusGps($request, $karyawan, 'reguler_validasi_radius_aktif', false)) {
+            return back()->with('error', $err);
+        }
+
         $fotoPath = $this->saveBase64Selfie($request->input('foto_selfie'), $karyawan->nik . '-' . $today . '-' . ($existing ? 'out' : 'in'));
         $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
         $jarakMeter = $this->hitungJarakMeter($request->input('lokasi'), $cabang?->lokasi_cabang);
@@ -630,17 +634,24 @@ class MobilePortalController extends Controller
             return 'Foto selfie wajib diambil sebelum melakukan presensi.';
         }
 
-        if (Policy::enabled('host_validasi_radius_aktif', true)) {
-            $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
-            if ($cabang && $cabang->lokasi_cabang) {
-                $lokasi = trim((string) $request->input('lokasi', ''));
-                if ($lokasi === '') {
-                    return 'Lokasi GPS tidak terdeteksi. Aktifkan GPS perangkat Anda.';
-                }
-                $jarak = $this->hitungJarakMeter($lokasi, $cabang->lokasi_cabang);
-                if ($jarak !== null && $jarak > (int) $cabang->radius_cabang) {
-                    return "Posisi Anda berada di luar radius cabang ({$jarak}m / maks {$cabang->radius_cabang}m).";
-                }
+        return $this->validateRadiusGps($request, $karyawan, 'host_validasi_radius_aktif', true);
+    }
+
+    private function validateRadiusGps(Request $request, Karyawan $karyawan, string $policyKey, bool $default = true): ?string
+    {
+        if (!Policy::enabled($policyKey, $default)) {
+            return null;
+        }
+
+        $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
+        if ($cabang && $cabang->lokasi_cabang) {
+            $lokasi = trim((string) $request->input('lokasi', ''));
+            if ($lokasi === '') {
+                return 'Lokasi GPS tidak terdeteksi. Aktifkan GPS perangkat Anda.';
+            }
+            $jarak = $this->hitungJarakMeter($lokasi, $cabang->lokasi_cabang);
+            if ($jarak !== null && $jarak > (int) $cabang->radius_cabang) {
+                return "Posisi Anda berada di luar radius cabang ({$jarak}m / maks {$cabang->radius_cabang}m).";
             }
         }
 

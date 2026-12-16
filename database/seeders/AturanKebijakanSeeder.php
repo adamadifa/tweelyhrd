@@ -22,6 +22,16 @@ class AturanKebijakanSeeder extends Seeder
                 'keterangan' => 'Masuk pagi, keluar istirahat (12.00), kembali istirahat (13.00), dan pulang (17.00).',
             ],
             [
+                'key' => 'reguler_validasi_radius_aktif',
+                'grup' => 'absensi',
+                'label' => 'Wajib Dalam Radius GPS Cabang (Staff & CC)',
+                'tipe' => 'boolean',
+                'nilai' => '0',
+                'opsi' => null,
+                'is_aktif' => true,
+                'keterangan' => 'Jika aktif (1), Staff Kantor & Content Creator tidak bisa absen saat GPS mati atau di luar radius cabang.',
+            ],
+            [
                 'key' => 'poin_pulang_cepat_tanpa_izin',
                 'grup' => 'absensi',
                 'label' => 'Poin Pulang Cepat Tanpa Format Izin',
