@@ -131,6 +131,42 @@ class MobilePortalController extends Controller
                 ->count()
             : 0;
 
+        $izinBulanIni = $karyawan
+            ? ($karyawan->isHostLive()
+                ? IzinPengajuan::where('karyawan_id', $karyawan->id)
+                    ->where('status', 'disetujui')
+                    ->whereYear('tanggal_mulai', now()->year)
+                    ->whereMonth('tanggal_mulai', now()->month)
+                    ->count()
+                : Presensi::where('karyawan_id', $karyawan->id)
+                    ->whereYear('tanggal', now()->year)
+                    ->whereMonth('tanggal', now()->month)
+                    ->whereIn('status', ['izin', 'sakit', 'cuti'])
+                    ->count())
+            : 0;
+
+        $telatBulanIni = $karyawan
+            ? ($karyawan->isHostLive()
+                ? HostLiveSession::where('karyawan_id', $karyawan->id)
+                    ->whereYear('tanggal', now()->year)
+                    ->whereMonth('tanggal', now()->month)
+                    ->where('menit_telat', '>', 0)
+                    ->count()
+                : Presensi::where('karyawan_id', $karyawan->id)
+                    ->whereYear('tanggal', now()->year)
+                    ->whereMonth('tanggal', now()->month)
+                    ->where('menit_telat', '>', 0)
+                    ->count())
+            : 0;
+
+        $alpaBulanIni = $karyawan
+            ? Presensi::where('karyawan_id', $karyawan->id)
+                ->whereYear('tanggal', now()->year)
+                ->whereMonth('tanggal', now()->month)
+                ->where('status', 'alpa')
+                ->count()
+            : 0;
+
         $since30 = now()->subDays(30)->toDateString();
         $histori30Hari = collect();
         if ($karyawan) {
@@ -150,6 +186,9 @@ class MobilePortalController extends Controller
             'sisaPinjaman',
             'hadirBulanIni',
             'sesiBulanIni',
+            'izinBulanIni',
+            'telatBulanIni',
+            'alpaBulanIni',
             'histori30Hari'
         ));
     }
@@ -678,8 +717,23 @@ class MobilePortalController extends Controller
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'durasi_tipe' => ['required', 'in:penuh,setengah_hari'],
-            'alasan' => ['nullable', 'string', 'max:500'],
+            'alasan' => ['required', 'string', 'min:5', 'max:500'],
+            'lampiran' => ['nullable', 'required_if:ada_surat_dokter,1', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ], [
+            'master_cuti_id.required' => 'Jenis pengajuan wajib dipilih.',
+            'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
+            'tanggal_selesai.required' => 'Tanggal selesai wajib diisi.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'durasi_tipe.required' => 'Durasi pengajuan wajib dipilih.',
+            'alasan.required' => 'Alasan / keterangan wajib diisi.',
+            'alasan.min' => 'Alasan / keterangan minimal 5 karakter.',
+            'alasan.max' => 'Alasan / keterangan maksimal 500 karakter.',
+            'lampiran.required_if' => 'File surat dokter wajib diunggah jika melampirkan surat dokter.',
+            'lampiran.mimes' => 'Format lampiran harus JPG, PNG, WEBP, atau PDF.',
+            'lampiran.max' => 'Ukuran file lampiran maksimal 5 MB.',
         ]);
+
+        $data['alasan'] = trim($data['alasan']);
 
         $masterCuti = MasterCuti::findOrFail($data['master_cuti_id']);
         $warnings = [];
@@ -728,6 +782,11 @@ class MobilePortalController extends Controller
             }
         }
 
+        $lampiranPath = null;
+        if ($request->boolean('ada_surat_dokter') && $request->hasFile('lampiran')) {
+            $lampiranPath = $request->file('lampiran')->store('izin-lampiran', 'public');
+        }
+
         IzinPengajuan::create([
             'karyawan_id' => $karyawan->id,
             'master_cuti_id' => $masterCuti->id,
@@ -736,6 +795,7 @@ class MobilePortalController extends Controller
             'tanggal_selesai' => $data['tanggal_selesai'],
             'durasi_tipe' => $data['durasi_tipe'],
             'ada_surat_dokter' => $request->boolean('ada_surat_dokter'),
+            'lampiran' => $lampiranPath,
             'is_hari_larangan' => $isHariLarangan,
             'is_bentrok_sedivisi' => $isBentrokSedivisi,
             'is_telat_pengajuan' => $isTelatPengajuan,
@@ -746,22 +806,84 @@ class MobilePortalController extends Controller
         return back()->with('success', 'Pengajuan izin/cuti berhasil dikirim.');
     }
 
+    public function destroyIzin(IzinPengajuan $izin)
+    {
+        $karyawan = $this->currentKaryawan();
+        if (!$karyawan || (int) $izin->karyawan_id !== (int) $karyawan->id) {
+            return back()->with('error', 'Anda tidak memiliki akses untuk membatalkan ajuan ini.');
+        }
+
+        if ($izin->status !== 'pending') {
+            return back()->with('error', 'Ajuan yang sudah diproses tidak dapat dibatalkan.');
+        }
+
+        if ($izin->lampiran) {
+            Storage::disk('public')->delete($izin->lampiran);
+        }
+
+        $izin->delete();
+
+        return back()->with('success', 'Pengajuan izin/cuti berhasil dibatalkan.');
+    }
+
     public function slip()
     {
         $karyawan = $this->currentKaryawan();
         $slips = $karyawan
-            ? SlipGaji::with('period')->where('karyawan_id', $karyawan->id)->orderByDesc('id')->limit(12)->get()
+            ? SlipGaji::with(['period', 'items'])->where('karyawan_id', $karyawan->id)->orderByDesc('id')->limit(12)->get()
             : collect();
 
-        $poinList = $karyawan
-            ? NegativePoint::where('karyawan_id', $karyawan->id)->orderByDesc('tanggal')->limit(15)->get()
-            : collect();
+        return view('mobile.slip', compact('karyawan', 'slips'));
+    }
 
+    public function slipPdf(SlipGaji $slip)
+    {
+        $karyawan = $this->currentKaryawan();
+        if (!$karyawan || (int) $slip->karyawan_id !== (int) $karyawan->id) {
+            abort(403, 'Anda tidak memiliki akses ke slip gaji ini.');
+        }
+
+        return app(PayrollController::class)->cetakPdf($slip);
+    }
+
+    public function poin(Request $request)
+    {
+        $karyawan = $this->currentKaryawan();
+        $bulan = (string) $request->query('bulan', 'all');
+
+        $availableMonths = collect();
+        $poinList = collect();
+
+        if ($karyawan) {
+            $availableMonths = NegativePoint::where('karyawan_id', $karyawan->id)
+                ->orderByDesc('tanggal')
+                ->pluck('tanggal')
+                ->map(fn($d) => Carbon::parse($d)->format('Y-m'))
+                ->unique()
+                ->values();
+
+            $query = NegativePoint::where('karyawan_id', $karyawan->id)->orderByDesc('tanggal');
+            if ($bulan !== 'all' && preg_match('/^\d{4}-\d{2}$/', $bulan)) {
+                [$yr, $mo] = explode('-', $bulan);
+                $query->whereYear('tanggal', (int) $yr)->whereMonth('tanggal', (int) $mo);
+            } else {
+                $bulan = 'all';
+                $query->limit(30);
+            }
+            $poinList = $query->get();
+        }
+
+        return view('mobile.poin', compact('karyawan', 'poinList', 'bulan', 'availableMonths'));
+    }
+
+    public function pinjaman()
+    {
+        $karyawan = $this->currentKaryawan();
         $pinjamanList = $karyawan
-            ? Pinjaman::where('karyawan_id', $karyawan->id)->orderByDesc('id')->get()
+            ? Pinjaman::with(['cicilan', 'pembayaran'])->where('karyawan_id', $karyawan->id)->orderByDesc('id')->get()
             : collect();
 
-        return view('mobile.slip', compact('karyawan', 'slips', 'poinList', 'pinjamanList'));
+        return view('mobile.pinjaman', compact('karyawan', 'pinjamanList'));
     }
 
     public function profil()

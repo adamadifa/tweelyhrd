@@ -23,6 +23,11 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
             if ($user && !$user->can('dashboard.view')) {
+                $intended = (string) $request->session()->get('url.intended', '');
+                if ($intended === '' || (str_contains($intended, '/dashboard') && !str_contains($intended, '/m/dashboard'))) {
+                    $request->session()->forget('url.intended');
+                    return redirect()->route('mobile.dashboard')->with('success', 'Selamat datang kembali!');
+                }
                 return redirect()->intended(route('mobile.dashboard'))->with('success', 'Selamat datang kembali!');
             }
             return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali!');

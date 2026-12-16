@@ -545,6 +545,9 @@ class PayrollController extends Controller
                     ];
                 }
 
+                // Otomatis generate potong gaji cicilan pinjaman bulan ini ke histori pembayaran
+                PinjamanController::processPotongGaji($bulan, now()->toDateString(), $kar->id);
+
                 // Potongan Cicilan Pinjaman bulan ini (sisa belum dibayar + yang sudah digenerate via potong_gaji)
                 $cicilanBelumBayar = (int) PinjamanCicilan::where('periode_bulan', $bulan)
                     ->where('status', '!=', 'lunas')

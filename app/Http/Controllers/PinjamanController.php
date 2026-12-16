@@ -276,6 +276,11 @@ class PinjamanController extends Controller
 
     private function syncPinjamanBalance(Pinjaman $pinjaman): int
     {
+        return self::syncBalance($pinjaman);
+    }
+
+    public static function syncBalance(Pinjaman $pinjaman): int
+    {
         $totalTerbayar = (int) $pinjaman->cicilan()
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'lunas' THEN nominal ELSE nominal_terbayar END), 0) as total")
             ->value('total');
@@ -356,21 +361,37 @@ class PinjamanController extends Controller
         $bulan = $data['periode_bulan'];
         $tglBayar = $data['tanggal_bayar'];
 
+        $res = self::processPotongGaji($bulan, $tglBayar);
+
+        if ($res['count_pinjaman'] === 0) {
+            return back()->with('error', "Tidak ada sisa cicilan terjadwal untuk periode {$bulan}.");
+        }
+
+        return back()->with('success', "Berhasil generate potong gaji {$bulan} untuk {$res['count_pinjaman']} pinjaman (Total Rp " . number_format($res['total_nominal'], 0, ',', '.') . ').');
+    }
+
+    public static function processPotongGaji(string $bulan, string $tglBayar, ?int $karyawanId = null): array
+    {
         $dueRows = PinjamanCicilan::with('pinjaman')
             ->where('periode_bulan', $bulan)
             ->where('status', '!=', 'lunas')
-            ->whereHas('pinjaman', fn ($q) => $q->where('status', 'aktif'))
+            ->whereHas('pinjaman', function ($q) use ($karyawanId) {
+                $q->where('status', 'aktif');
+                if ($karyawanId !== null) {
+                    $q->where('karyawan_id', $karyawanId);
+                }
+            })
             ->orderBy('cicilan_ke')
             ->get();
 
         if ($dueRows->isEmpty()) {
-            return back()->with('error', "Tidak ada sisa cicilan terjadwal untuk periode {$bulan}.");
+            return ['count_pinjaman' => 0, 'total_nominal' => 0];
         }
 
         $countPinjaman = 0;
         $totalNominal = 0;
 
-        DB::transaction(function () use ($dueRows, $bulan, $tglBayar, &$countPinjaman, &$totalNominal) {
+        $run = function () use ($dueRows, $bulan, $tglBayar, &$countPinjaman, &$totalNominal) {
             foreach ($dueRows->groupBy('pinjaman_id') as $group) {
                 $pinjaman = $group->first()->pinjaman;
                 if (!$pinjaman) {
@@ -407,13 +428,19 @@ class PinjamanController extends Controller
                     'keterangan' => mb_substr("Potong Gaji {$bulan} — " . implode(', ', $parts), 0, 500),
                 ]);
 
-                $this->syncPinjamanBalance($pinjaman);
+                self::syncBalance($pinjaman);
                 $countPinjaman++;
                 $totalNominal += $sumBayar;
             }
-        });
+        };
 
-        return back()->with('success', "Berhasil generate potong gaji {$bulan} untuk {$countPinjaman} pinjaman (Total Rp " . number_format($totalNominal, 0, ',', '.') . ').');
+        if (DB::transactionLevel() > 0) {
+            $run();
+        } else {
+            DB::transaction($run);
+        }
+
+        return ['count_pinjaman' => $countPinjaman, 'total_nominal' => $totalNominal];
     }
 
     public function destroyPembayaran(PinjamanPembayaran $pembayaran)

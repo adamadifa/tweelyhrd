@@ -105,7 +105,7 @@
     <a href="{{ route('mobile.slip') }}" class="item {{ request()->routeIs('mobile.slip') ? 'active' : '' }}">
         <div class="col">
             <ion-icon name="document-text-outline" role="img" class="md hydrated" aria-label="document text outline"></ion-icon>
-            <strong>Slip &amp; Poin</strong>
+            <strong>Slip Gaji</strong>
         </div>
     </a>
 

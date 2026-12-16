@@ -331,7 +331,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/presensi/live/{session}/checkout', [MobilePortalController::class, 'checkoutLiveSesi'])->name('presensi.live.checkout');
         Route::get('/izin', [MobilePortalController::class, 'izin'])->name('izin');
         Route::post('/izin', [MobilePortalController::class, 'storeIzin'])->name('izin.store');
+        Route::delete('/izin/{izin}', [MobilePortalController::class, 'destroyIzin'])->name('izin.destroy');
         Route::get('/slip', [MobilePortalController::class, 'slip'])->name('slip');
+        Route::get('/slip/{slip}/pdf', [MobilePortalController::class, 'slipPdf'])->name('slip.pdf');
+        Route::get('/poin', [MobilePortalController::class, 'poin'])->name('poin');
+        Route::get('/pinjaman', [MobilePortalController::class, 'pinjaman'])->name('pinjaman');
         Route::get('/profil', [MobilePortalController::class, 'profil'])->name('profil');
         Route::post('/profil/password', [MobilePortalController::class, 'updatePassword'])->name('password.update');
     });

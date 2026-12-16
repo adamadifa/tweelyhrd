@@ -217,26 +217,26 @@
                     </div>
                     <div class="w-[1px] h-[40px] bg-gray-100"></div>
                     <div class="flex-1">
-                        <span class="block text-[26px] font-bold" style="color: #ff9800; line-height: 1.1;">{{ $poinBulanIni }}</span>
-                        <span class="block text-[12px] font-normal text-gray-400 mt-1">Poin</span>
+                        <span class="block text-[26px] font-bold" style="color: #f59e0b; line-height: 1.1;">{{ $izinBulanIni }}</span>
+                        <span class="block text-[12px] font-normal text-gray-400 mt-1">Izin</span>
                     </div>
                     <div class="w-[1px] h-[40px] bg-gray-100"></div>
                     <div class="flex-1">
-                        <span class="block text-[26px] font-bold" style="color: #2196f3; line-height: 1.1;">{{ $kpiBulanIni ? number_format($kpiBulanIni->skor_akhir, 0) : '-' }}</span>
-                        <span class="block text-[12px] font-normal text-gray-400 mt-1">KPI</span>
+                        <span class="block text-[26px] font-bold" style="color: #3b82f6; line-height: 1.1;">{{ $telatBulanIni }}</span>
+                        <span class="block text-[12px] font-normal text-gray-400 mt-1">Telat</span>
                     </div>
                     <div class="w-[1px] h-[40px] bg-gray-100"></div>
                     <div class="flex-1">
-                        <span class="block text-[18px] font-bold" style="color: #ff5252; line-height: 1.3;">{{ $sisaPinjaman > 0 ? number_format($sisaPinjaman / 1000, 0) . 'rb' : '0' }}</span>
-                        <span class="block text-[12px] font-normal text-gray-400 mt-1">Kasbon</span>
+                        <span class="block text-[26px] font-bold" style="color: #ef4444; line-height: 1.1;">{{ $alpaBulanIni }}</span>
+                        <span class="block text-[12px] font-normal text-gray-400 mt-1">Alpa</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- ===== MENU GRID 4 KOLOM (IDENTIK PRESENSIGPSV2) ===== --}}
+        {{-- ===== MENU GRID 3x2 (DEDICATED MENUS) ===== --}}
         <div class="px-4 mt-4 fade-in" style="animation-delay:.3s">
-            <div class="grid grid-cols-4 gap-2">
+            <div class="grid grid-cols-3 gap-2.5">
                 <a href="{{ route('mobile.presensi') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: {{ $t['primary'] }}15; color: {{ $t['primary'] }};">
                         <ion-icon name="finger-print-outline" style="font-size:22px;"></ion-icon>
@@ -254,6 +254,18 @@
                         <ion-icon name="document-text-outline" style="font-size:22px;"></ion-icon>
                     </div>
                     <span class="text-[11px] font-semibold text-gray-700 leading-tight">Slip Gaji</span>
+                </a>
+                <a href="{{ route('mobile.poin') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: #ffebee; color: #d32f2f;">
+                        <ion-icon name="alert-circle-outline" style="font-size:22px;"></ion-icon>
+                    </div>
+                    <span class="text-[11px] font-semibold text-gray-700 leading-tight">Poin Negatif</span>
+                </a>
+                <a href="{{ route('mobile.pinjaman') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: #f3e5f5; color: #7b1fa2;">
+                        <ion-icon name="wallet-outline" style="font-size:22px;"></ion-icon>
+                    </div>
+                    <span class="text-[11px] font-semibold text-gray-700 leading-tight">Pinjaman</span>
                 </a>
                 <a href="{{ route('mobile.profil') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: #e3f2fd; color: #1976d2;">
