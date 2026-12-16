@@ -134,7 +134,9 @@ class PayrollController extends Controller
     private function buildCategoryTable(string $key, string $title, string $badge, \Illuminate\Support\Collection $slips, bool $includeGp): array
     {
         $pendapatanCols = [];
-        $potonganCols = [];
+        $potonganCols = [
+            'POT-PINJ' => 'Cicilan Pinjaman / Kasbon',
+        ];
 
         foreach ($slips as $s) {
             foreach ($s->items as $it) {

@@ -4,11 +4,17 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Jenssegers\Agent\Agent;
 
 class AuthController extends Controller
 {
     public function showLogin()
     {
+        $agent = new Agent();
+        if ($agent->isMobile() || $agent->isTablet()) {
+            return view('auth.login-mobile');
+        }
+
         return view('auth.login');
     }
 
