@@ -6,6 +6,11 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="{{ $general_setting->theme_color_1 ?? '#C2185B' }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" href="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}" sizes="32x32">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}?v={{ file_exists(public_path('manifest.json')) ? filemtime(public_path('manifest.json')) : time() }}">
     <title>Masuk | Tweely HRD</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -111,12 +116,100 @@
                     <ion-icon name="arrow-forward-outline" class="text-base" x-show="!submitting"></ion-icon>
                 </button>
             </form>
+
+            <!-- PWA Install Prompt (Khusus Halaman Login Mobile) -->
+            <div id="pwaInstallBanner" class="hidden rounded-2xl border border-pink-200/80 bg-pink-50/70 p-3.5 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <img src="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}"
+                         alt="Logo" class="w-10 h-10 rounded-xl bg-white p-1 border border-pink-100 object-contain shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-extrabold text-slate-900">Pasang Aplikasi Tweely HRD</div>
+                        <div id="pwaInstallDesc" class="text-[11px] text-slate-600 leading-snug mt-0.5">
+                            Akses absensi, konten &amp; slip gaji lebih cepat langsung dari layar utama HP.
+                        </div>
+                    </div>
+                    <button type="button" id="pwaDismissBtn"
+                            class="w-7 h-7 rounded-lg text-slate-400 hover:bg-white/80 flex items-center justify-center shrink-0 cursor-pointer"
+                            title="Tutup">
+                        <ion-icon name="close-outline" class="text-base"></ion-icon>
+                    </button>
+                </div>
+                <div id="pwaAndroidActions" class="mt-2.5 hidden">
+                    <button type="button" id="pwaInstallBtn"
+                            class="w-full h-9 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.99] transition cursor-pointer"
+                            style="background: linear-gradient(135deg, {{ $tc1 }} 0%, {{ $tc2 }} 100%);">
+                        <ion-icon name="download-outline" class="text-sm"></ion-icon>
+                        <span>Install Sekarang</span>
+                    </button>
+                </div>
+                <div id="pwaIosHint" class="mt-2 hidden rounded-lg bg-white/90 border border-pink-100 px-2.5 py-2 text-[10.5px] text-slate-700 leading-relaxed">
+                    Untuk iPhone/iPad: ketuk ikon <strong>Bagikan (Share)</strong> di Safari lalu pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.
+                </div>
+            </div>
         </div>
 
         <footer class="w-full max-w-md mx-auto pt-8 text-center text-[11px] text-slate-400">
             &copy; {{ date('Y') }} CV Tweely Jaya Group &bull; Tweely HRD
         </footer>
     </main>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+            });
+        }
+
+        (function () {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone || localStorage.getItem('tweely_pwa_dismissed') === '1') {
+                return;
+            }
+
+            const banner = document.getElementById('pwaInstallBanner');
+            const androidActions = document.getElementById('pwaAndroidActions');
+            const iosHint = document.getElementById('pwaIosHint');
+            const installBtn = document.getElementById('pwaInstallBtn');
+            const dismissBtn = document.getElementById('pwaDismissBtn');
+            let deferredPrompt = null;
+
+            dismissBtn?.addEventListener('click', function () {
+                banner?.classList.add('hidden');
+                localStorage.setItem('tweely_pwa_dismissed', '1');
+            });
+
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                deferredPrompt = e;
+                banner?.classList.remove('hidden');
+                androidActions?.classList.remove('hidden');
+                iosHint?.classList.add('hidden');
+            });
+
+            installBtn?.addEventListener('click', async function () {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                const choice = await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                if (choice?.outcome === 'accepted') {
+                    banner?.classList.add('hidden');
+                }
+            });
+
+            window.addEventListener('appinstalled', function () {
+                banner?.classList.add('hidden');
+                deferredPrompt = null;
+            });
+
+            const ua = window.navigator.userAgent || '';
+            const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+            if (isIos) {
+                banner?.classList.remove('hidden');
+                iosHint?.classList.remove('hidden');
+                androidActions?.classList.add('hidden');
+            }
+        })();
+    </script>
 
 </body>
 </html>
