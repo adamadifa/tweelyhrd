@@ -40,8 +40,8 @@
     <!-- Top Fixed Logo & Header Box -->
     <div class="h-[70px] min-h-[70px] flex items-center justify-between px-5 flex-shrink-0 relative z-10 border-b border-white/[0.08]">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group">
-            <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-                <i class="ti ti-flower text-2xl text-white"></i>
+            <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}" alt="Logo" class="w-9 h-9 object-contain rounded-lg">
             </div>
             <div class="flex flex-col min-w-0">
                 <span class="font-extrabold text-[15px] text-white tracking-tight leading-tight truncate">

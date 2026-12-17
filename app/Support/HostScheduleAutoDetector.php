@@ -18,7 +18,6 @@ class HostScheduleAutoDetector
 
         $candidates = HostSchedule::with('shift')
             ->where('status', 'terjadwal')
-            ->where('backup_tipe', 'none')
             ->whereDate('tanggal', '<=', $now->toDateString())
             ->get();
 
@@ -29,9 +28,10 @@ class HostScheduleAutoDetector
         $minDate = $candidates->min(fn ($sc) => $sc->tanggal->toDateString());
         $maxDate = $candidates->max(fn ($sc) => $sc->tanggal->toDateString());
 
-        $sessions = HostLiveSession::whereDate('tanggal', '>=', $minDate)
+        $sessions = HostLiveSession::with('karyawan')
+            ->whereDate('tanggal', '>=', $minDate)
             ->whereDate('tanggal', '<=', $maxDate)
-            ->get(['id', 'host_schedule_id', 'tanggal', 'platform', 'host_shift_id', 'jam_checkout']);
+            ->get(['id', 'host_schedule_id', 'karyawan_id', 'tanggal', 'platform', 'host_shift_id', 'jam_checkout']);
 
         $byScheduleId = $sessions->whereNotNull('host_schedule_id')->keyBy('host_schedule_id');
         $bySlotKey = $sessions->keyBy(fn ($s) => $s->tanggal->format('Y-m-d') . '|' . $s->platform . '|' . $s->host_shift_id);
@@ -60,9 +60,21 @@ class HostScheduleAutoDetector
             $session = $byScheduleId->get($sc->id) ?? $bySlotKey->get($slotKey);
 
             if ($session) {
+                $updates = [];
                 if ($session->jam_checkout !== null) {
-                    $sc->update(['status' => 'selesai']);
+                    $updates['status'] = 'selesai';
                 }
+                if ((int) $session->karyawan_id !== (int) $sc->karyawan_id && $sc->backup_tipe === 'none') {
+                    $updates['backup_tipe'] = $session->karyawan?->isHostLive() ? 'host_lain' : 'staff_kantor';
+                    $updates['backup_oleh_karyawan_id'] = $session->karyawan_id;
+                }
+                if (!empty($updates)) {
+                    $sc->update($updates);
+                }
+                continue;
+            }
+
+            if ($sc->backup_tipe !== 'none') {
                 continue;
             }
 

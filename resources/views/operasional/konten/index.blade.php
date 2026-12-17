@@ -7,10 +7,32 @@
     $kontenGrouped = $kontenRecords
         ->groupBy('karyawan_id')
         ->sortBy(fn ($g) => strtolower($g->first()?->karyawan?->nama_lengkap ?? ''));
+    $videoByKategori = $videoReports->groupBy(fn ($v) => strtoupper($v['kategori'] ?: 'UMUM'));
+    $masterKategoriNames = ($kontenKategoriRates ?? collect())
+        ->where('is_aktif', true)
+        ->pluck('nama_aturan')
+        ->map(fn ($n) => strtoupper(trim((string) $n)))
+        ->filter()
+        ->values();
+    $kategoriStatItems = $masterKategoriNames
+        ->merge($videoByKategori->keys())
+        ->unique()
+        ->values()
+        ->map(fn ($katName) => [
+            'name' => $katName,
+            'count' => ($videoByKategori->get($katName)?->count() ?? 0),
+        ]);
+    $katStatGridCls = match (min(6, max(2, $kategoriStatItems->count() + 1))) {
+        2 => 'lg:grid-cols-2',
+        3 => 'lg:grid-cols-3',
+        4 => 'lg:grid-cols-4',
+        5 => 'lg:grid-cols-5',
+        default => 'lg:grid-cols-6',
+    };
 @endphp
 
 @section('content')
-<div class="w-full space-y-3.5" x-data="{ viewMode: 'list' }">
+<div class="w-full space-y-3.5" x-data="{ activeTab: @js(request('tab', 'laporan')), viewMode: 'table' }">
 
     <!-- 1. PAGE HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
@@ -43,11 +65,18 @@
                     <i data-lucide="heart" class="w-3.5 h-3.5 text-pink-600"></i>
                     <span>Atur Tier Likes (CC)</span>
                 </button>
+                <button type="button" data-bs-toggle="modal" data-bs-target="#modalAturKategoriKonten"
+                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
+                    <i data-lucide="tags" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>Atur Jenis Konten</span>
+                </button>
+                {{-- Disembunyikan sementara sesuai request: Generate FYP & Likes (By Link)
                 <button type="button" data-bs-toggle="modal" data-bs-target="#modalSyncFyp"
                         class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs shadow-2xs transition active:scale-95 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-600"></i>
                     <span>Generate FYP &amp; Likes (By Link)</span>
                 </button>
+                --}}
                 <button type="button" data-bs-toggle="modal" data-bs-target="#modalAddKonten"
                         class="inline-flex items-center gap-1.5 h-[34px] px-4 rounded-lg text-white text-xs font-bold shadow-xs hover:opacity-90 transition active:scale-95 cursor-pointer"
                         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
@@ -59,7 +88,40 @@
     </div>
 
     <!-- 2. STATISTIC STRIP -->
-    <div class="relative overflow-hidden rounded-xl text-white shadow-xs"
+    <div x-show="activeTab === 'laporan'" x-cloak class="relative overflow-hidden rounded-xl text-white shadow-xs"
+         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+        <div class="grid grid-cols-2 sm:grid-cols-3 {{ $katStatGridCls }} divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Total Video</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $videoReports->count() }}</span>
+                    <span class="text-[10px] text-white/70 block">{{ $videoByKategori->count() }} kategori · {{ $periodeLabel }}</span>
+                </div>
+                <i data-lucide="clapperboard" class="w-8 h-8 text-white/[0.14] shrink-0"></i>
+            </div>
+            @forelse($kategoriStatItems as $katStat)
+                <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                    <div class="space-y-0.5 min-w-0 pr-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block truncate" title="{{ $katStat['name'] }}">{{ $katStat['name'] }}</span>
+                        <span class="text-lg sm:text-xl font-black font-mono-num block {{ $katStat['count'] === 0 ? 'text-white/55' : '' }}">{{ $katStat['count'] }}</span>
+                        <span class="text-[10px] text-white/70 block">Video diproduksi</span>
+                    </div>
+                    <i data-lucide="film" class="w-8 h-8 text-white/[0.14] shrink-0"></i>
+                </div>
+            @empty
+                <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                    <div class="space-y-0.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Kategori</span>
+                        <span class="text-lg sm:text-xl font-black font-mono-num block">0</span>
+                        <span class="text-[10px] text-white/70 block">Belum ada data</span>
+                    </div>
+                    <i data-lucide="layers" class="w-8 h-8 text-white/[0.14] shrink-0"></i>
+                </div>
+            @endforelse
+        </div>
+    </div>
+
+    <div x-show="activeTab === 'bonus'" x-cloak class="relative overflow-hidden rounded-xl text-white shadow-xs"
          style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
         <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
             <div class="p-3 sm:p-3.5 flex items-center justify-between">
@@ -89,14 +151,94 @@
         </div>
     </div>
 
-    <!-- 3. FILTER & VIEW MODE BAR -->
-    <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
-            <button type="button" @click="viewMode = 'list'" :class="viewMode === 'list' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'list' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="layout-list" class="w-3.5 h-3.5"></i><span>Kartu</span></button>
-            <button type="button" @click="viewMode = 'table'" :class="viewMode === 'table' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'table' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="table-2" class="w-3.5 h-3.5"></i><span>Tabel</span></button>
+    <div x-show="activeTab === 'rekap'" x-cloak class="relative overflow-hidden rounded-xl text-white shadow-xs"
+         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+        @php $topTalent = $rekapTalent->first(); @endphp
+        <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Talent Aktif</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $rekapTalent->count() }}</span>
+                    <span class="text-[10px] text-white/70 block">Periode {{ $periodeLabel }}</span>
+                </div>
+                <i data-lucide="users" class="w-8 h-8 text-white/[0.14]"></i>
+            </div>
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Total Partisipasi</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $rekapTalent->sum('jumlah') }}</span>
+                    <span class="text-[10px] text-white/70 block">Dari {{ $videoReports->count() }} video</span>
+                </div>
+                <i data-lucide="clapperboard" class="w-8 h-8 text-white/[0.14]"></i>
+            </div>
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5 min-w-0 pr-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Top Talent #1</span>
+                    <span class="text-sm sm:text-base font-black block truncate">{{ $topTalent['nama'] ?? '-' }}</span>
+                    <span class="text-[10px] text-white/70 block">{{ $topTalent ? ($topTalent['jumlah'] . ' video') : 'Belum ada data' }}</span>
+                </div>
+                <i data-lucide="trophy" class="w-8 h-8 text-white/[0.14] shrink-0"></i>
+            </div>
+            <div class="p-3 sm:p-3.5 flex items-center justify-between">
+                <div class="space-y-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Grand Total Bonus</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">Rp {{ number_format($rekapTalent->sum('gr_total'), 0, ',', '.') }}</span>
+                    <span class="text-[10px] text-white/70 block">Konten, FYP, Likes &amp; GA</span>
+                </div>
+                <i data-lucide="gift" class="w-8 h-8 text-white/[0.14]"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. TAB SWITCHER & FILTER BAR -->
+    <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Main 3 Tabs -->
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 flex-wrap gap-0.5">
+                <button type="button" @click="activeTab = 'laporan'"
+                        :class="activeTab === 'laporan' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                        :style="activeTab === 'laporan' ? 'background-color: {{ $themeColor1 }};' : ''"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i>
+                    <span>Laporan Konten</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold"
+                          :class="activeTab === 'laporan' ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'">
+                        {{ $videoReports->count() }}
+                    </span>
+                </button>
+                <button type="button" @click="activeTab = 'rekap'"
+                        :class="activeTab === 'rekap' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                        :style="activeTab === 'rekap' ? 'background-color: {{ $themeColor1 }};' : ''"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                    <span>Rekap Talent</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold"
+                          :class="activeTab === 'rekap' ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'">
+                        {{ $rekapTalent->count() }}
+                    </span>
+                </button>
+                <button type="button" @click="activeTab = 'bonus'"
+                        :class="activeTab === 'bonus' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                        :style="activeTab === 'bonus' ? 'background-color: {{ $themeColor1 }};' : ''"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+                    <span>Rincian Bonus</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold"
+                          :class="activeTab === 'bonus' ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'">
+                        {{ $kontenRecords->count() }}
+                    </span>
+                </button>
+            </div>
+
+            <!-- View Mode Toggle (Bonus Tab Only) -->
+            <div x-show="activeTab === 'bonus'" x-cloak class="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
+                <button type="button" @click="viewMode = 'list'" :class="viewMode === 'list' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'list' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="layout-list" class="w-3.5 h-3.5"></i><span>Kartu</span></button>
+                <button type="button" @click="viewMode = 'table'" :class="viewMode === 'table' ? 'text-white shadow-2xs font-bold' : 'text-slate-500'" :style="viewMode === 'table' ? 'background-color: {{ $themeColor1 }};' : ''" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer"><i data-lucide="table-2" class="w-3.5 h-3.5"></i><span>Tabel</span></button>
+            </div>
         </div>
 
         <form action="{{ route('konten.index') }}" method="GET" class="flex flex-wrap items-center gap-1.5">
+            <input type="hidden" name="tab" :value="activeTab">
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
                 <input type="text" name="tanggal_dari" value="{{ $tanggalDari }}" class="flatpickr-date w-[132px] h-[34px] pl-8 pr-2.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white cursor-pointer" title="Tanggal Dari">
@@ -123,9 +265,307 @@
                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                 </a>
             @endif
+            <div class="h-5 w-px bg-slate-200 hidden sm:block mx-0.5"></div>
+            <a href="{{ route('konten.print', ['tanggal_dari' => $tanggalDari, 'tanggal_sampai' => $tanggalSampai, 'karyawan_id' => $karyawanId]) }}"
+               target="_blank"
+               class="h-[34px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition"
+               title="Cetak gabungan Tab 1, 2 & 3">
+                <i data-lucide="printer" class="w-3.5 h-3.5 text-slate-600"></i><span>Cetak</span>
+            </a>
+            <a href="{{ route('konten.export', ['tanggal_dari' => $tanggalDari, 'tanggal_sampai' => $tanggalSampai, 'karyawan_id' => $karyawanId]) }}"
+               class="h-[34px] px-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 transition"
+               title="Export Excel 3 sheet (Tab 1, 2 & 3)">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i><span>Excel</span>
+            </a>
         </form>
     </div>
 
+    <!-- TAB 1: LAPORAN KONTEN (GROUPED BY KATEGORI, TANPA BONUS) -->
+    <div x-show="activeTab === 'laporan'" x-cloak class="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2"
+                 style="background: linear-gradient(135deg, {{ $themeColor1 }}08, #ffffff 60%);">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl flex items-center justify-center border shadow-2xs"
+                         style="background-color: {{ $themeColor1 }}14; border-color: {{ $themeColor1 }}28; color: {{ $themeColor1 }};">
+                        <i data-lucide="clapperboard" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-[13px] font-extrabold text-slate-900 tracking-tight mb-0">Laporan Produksi Konten</h3>
+                        <p class="text-[10.5px] text-slate-500 mb-0">Periode {{ $periodeLabel }} · Dikelompokkan per kategori konten</p>
+                    </div>
+                </div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200/80 text-[10.5px] font-bold text-slate-600 shadow-2xs">
+                    <span>{{ $videoByKategori->count() }} kategori</span>
+                    <span class="text-slate-300">•</span>
+                    <span style="color: {{ $themeColor1 }};">{{ $videoReports->count() }} video</span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/70 border-b border-slate-200/80 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                            <th class="py-2.5 px-3 w-12 text-center">No</th>
+                            <th class="py-2.5 px-3 w-28">Tanggal</th>
+                            <th class="py-2.5 px-3 min-w-[240px]">Judul Konten</th>
+                            <th class="py-2.5 px-3 w-40">Tas / Varian</th>
+                            <th class="py-2.5 px-3 w-36 text-right">Performa</th>
+                            <th class="py-2.5 px-3 min-w-[200px]">Talent</th>
+                            <th class="py-2.5 px-3 w-20 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100/90 text-xs">
+                        @forelse($videoByKategori as $katName => $katItems)
+                            <tr class="border-t border-b border-slate-200/70"
+                                style="background: linear-gradient(90deg, {{ $themeColor1 }}0b 0%, #f8fafc 60%, #ffffff 100%);">
+                                <td colspan="7" class="py-2 px-3">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-6 h-6 rounded-lg flex items-center justify-center bg-white border border-slate-200/80 shadow-2xs" style="color: {{ $themeColor1 }};">
+                                                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                                            </span>
+                                            <span class="font-extrabold text-slate-900 text-[12px] tracking-wide uppercase">{{ $katName }}</span>
+                                        </div>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10.5px] font-mono-num font-bold" style="color: {{ $themeColor1 }};">
+                                            {{ $katItems->count() }} video
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                            @foreach($katItems as $vr)
+                                <tr class="hover:bg-pink-50/20 transition-colors">
+                                    <td class="py-2.5 px-3 text-center font-mono-num text-[11px] font-bold text-slate-400 align-middle">{{ $loop->iteration }}</td>
+                                    <td class="py-2.5 px-3 font-mono-num text-slate-600 whitespace-nowrap align-middle font-semibold text-[11.5px]">
+                                        {{ $vr['tanggal']?->format('d/m/Y') ?? '-' }}
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-slate-800 font-semibold leading-snug break-words">{{ $vr['judul'] }}</span>
+                                            @if($vr['link'])
+                                                <a href="{{ $vr['link'] }}" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-pink-50 text-[10px] font-bold transition" style="color: {{ $themeColor1 }};">
+                                                    <i data-lucide="external-link" class="w-2.5 h-2.5"></i><span>Link</span>
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle text-[11.5px] font-medium text-slate-600">
+                                        {{ ($vr['nama_tas'] ?? '') !== '' ? $vr['nama_tas'] : '-' }}
+                                    </td>
+                                    <td class="py-2.5 px-3 text-right whitespace-nowrap align-middle">
+                                        @if($vr['views'] > 0 || $vr['likes'] > 0)
+                                            <div class="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                                @if($vr['views'] > 0)
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-700 font-mono-num text-[10px] font-bold">
+                                                        <i data-lucide="eye" class="w-3 h-3"></i>
+                                                        <span>{{ number_format($vr['views']) }}</span>
+                                                    </span>
+                                                @endif
+                                                @if($vr['likes'] > 0)
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-50 border border-pink-200/70 text-pink-700 font-mono-num text-[10px] font-bold">
+                                                        <i data-lucide="heart" class="w-3 h-3"></i>
+                                                        <span>{{ number_format($vr['likes']) }}</span>
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <span class="text-slate-300">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2.5 px-3 align-middle">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            @forelse($vr['talents'] as $tl)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-semibold {{ $tl['is_cc'] ? 'bg-pink-50/90 text-pink-700 border-pink-200/70' : 'bg-indigo-50/80 text-indigo-700 border-indigo-200/70' }}"
+                                                      title="{{ $tl['jabatan'] }}">
+                                                    <span class="w-1.5 h-1.5 rounded-full {{ $tl['is_cc'] ? 'bg-pink-500' : 'bg-indigo-500' }}"></span>
+                                                    <span>{{ $tl['nama'] }}</span>
+                                                </span>
+                                            @empty
+                                                <span class="text-slate-300">-</span>
+                                            @endforelse
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 px-3 text-center whitespace-nowrap align-middle">
+                                        <div class="inline-flex items-center gap-1">
+                                            <button type="button"
+                                                    class="btnEditVideoReport w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 inline-flex items-center justify-center cursor-pointer transition"
+                                                    title="Edit Video"
+                                                    data-id="{{ $vr['id'] }}"
+                                                    data-tanggal="{{ $vr['tanggal_iso'] ?? '' }}"
+                                                    data-kategori="{{ $vr['kategori'] ?? '' }}"
+                                                    data-judul="{{ $vr['judul'] ?? '' }}"
+                                                    data-tas="{{ $vr['nama_tas'] ?? '' }}"
+                                                    data-platform="{{ $vr['platform'] ?? '' }}"
+                                                    data-link="{{ $vr['link'] ?? '' }}"
+                                                    data-views="{{ $vr['views'] ?? 0 }}"
+                                                    data-likes="{{ $vr['likes'] ?? 0 }}"
+                                                    data-talents='@json($vr["talent_ids"] ?? [])'>
+                                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                            <form action="{{ route('host-live.konten.video.destroy', $vr['id']) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')
+                                                <button type="submit" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 inline-flex items-center justify-center cursor-pointer transition" title="Hapus Video">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="7" class="py-12 text-center">
+                                    <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-2" style="background-color: {{ $themeColor1 }}14; color: {{ $themeColor1 }};">
+                                        <i data-lucide="clapperboard" class="w-5 h-5"></i>
+                                    </div>
+                                    <div class="text-xs font-bold text-slate-700">Belum ada laporan konten pada periode {{ $periodeLabel }}</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">Klik <strong>Input Konten &amp; Tip GA</strong> atau input dari portal mobile CC.</div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+    </div>
+
+    <!-- TAB 2: REKAP TALENT KONTEN -->
+    <div x-show="activeTab === 'rekap'" x-cloak class="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2"
+             style="background: linear-gradient(135deg, {{ $themeColor1 }}08, #ffffff 60%);">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl flex items-center justify-center border shadow-2xs"
+                     style="background-color: {{ $themeColor1 }}14; border-color: {{ $themeColor1 }}28; color: {{ $themeColor1 }};">
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h3 class="text-[13px] font-extrabold text-slate-900 tracking-tight mb-0">Rekap Talent Konten</h3>
+                    <p class="text-[10.5px] text-slate-500 mb-0">Periode {{ $periodeLabel }} · Peringkat produksi per kategori &amp; pencapaian FYP</p>
+                </div>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200/80 text-[10.5px] font-bold text-slate-600 shadow-2xs">
+                <span>{{ $rekapTalent->count() }} talent</span>
+                <span class="text-slate-300">•</span>
+                <span style="color: {{ $themeColor1 }};">{{ $rekapTalent->sum('jumlah') }} total konten</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+                <thead>
+                    <tr class="bg-slate-50/90 border-b border-slate-200/80 text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                        <th colspan="{{ 4 + $rekapKategoriCols->count() }}" class="py-2 px-3 border-r border-slate-200/70">Produksi Konten per Kategori</th>
+                        @foreach($rekapFypCols as $fc)
+                            <th colspan="2" class="py-2 px-2 text-center border-r border-slate-200/70 bg-amber-50/50 text-amber-800">FYP {{ $fc['label'] }}</th>
+                        @endforeach
+                        <th class="py-2 px-3 text-right bg-emerald-50/50 text-emerald-800">Total</th>
+                    </tr>
+                    <tr class="bg-slate-50/60 border-b border-slate-200/80 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                        <th class="py-2.5 px-3 w-10 text-center">No</th>
+                        <th class="py-2.5 px-3 min-w-[160px]">Nama</th>
+                        @foreach($rekapKategoriCols as $kCol)
+                            <th class="py-2.5 px-2.5 text-center">{{ $kCol }}</th>
+                        @endforeach
+                        <th class="py-2.5 px-2.5 text-center text-slate-600">Jumlah</th>
+                        <th class="py-2.5 px-2.5 text-center border-r border-slate-200/70 text-slate-600">Rank</th>
+                        @foreach($rekapFypCols as $fc)
+                            <th class="py-2.5 px-2 text-center bg-amber-50/30 text-amber-700">{{ $fc['label'] }}</th>
+                            <th class="py-2.5 px-2 text-right border-r border-slate-200/70 bg-amber-50/30 text-amber-700">TOT</th>
+                        @endforeach
+                        <th class="py-2.5 px-3 text-right bg-emerald-50/30 text-emerald-700">GR TOTAL</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100/90 text-xs">
+                    @forelse($rekapTalent as $rt)
+                        @php
+                            $isTop3 = $rt['rank'] !== null && $rt['rank'] <= 3;
+                            $rankCls = match($rt['rank']) {
+                                1 => 'bg-amber-100 text-amber-800 border-amber-300/80',
+                                2 => 'bg-slate-200 text-slate-800 border-slate-300',
+                                3 => 'bg-orange-100 text-orange-800 border-orange-300/80',
+                                default => 'bg-slate-100 text-slate-600 border-slate-200',
+                            };
+                        @endphp
+                        <tr class="{{ $isTop3 ? 'bg-pink-50/30' : '' }} hover:bg-pink-50/20 transition-colors">
+                            <td class="py-2.5 px-3 text-center font-mono-num text-[11px] font-bold text-slate-400">{{ $loop->iteration }}</td>
+                            <td class="py-2.5 px-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-slate-900">{{ $rt['nama'] }}</span>
+                                    @if($rt['is_cc'])
+                                        <span class="px-1.5 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-200/70 text-[9px] font-bold">CC</span>
+                                    @endif
+                                </div>
+                            </td>
+                            @foreach($rekapKategoriCols as $kCol)
+                                @php $cnt = $rt['kat_counts'][$kCol] ?? 0; @endphp
+                                <td class="py-2.5 px-2.5 text-center font-mono-num {{ $cnt > 0 ? 'font-bold text-slate-800' : 'text-slate-300' }}">
+                                    {{ $cnt > 0 ? $cnt : '-' }}
+                                </td>
+                            @endforeach
+                            <td class="py-2.5 px-2.5 text-center font-mono-num font-black text-slate-900">
+                                {{ $rt['jumlah'] > 0 ? $rt['jumlah'] : '-' }}
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center border-r border-slate-100">
+                                @if($rt['rank'] !== null)
+                                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full border font-mono-num text-[10.5px] font-extrabold {{ $rankCls }}">
+                                        {{ $rt['rank'] }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-300">-</span>
+                                @endif
+                            </td>
+                            @foreach($rekapFypCols as $fc)
+                                @php $fs = $rt['fyp_stats'][$fc['id']] ?? ['count' => 0, 'tot' => 0]; @endphp
+                                <td class="py-2.5 px-2 text-center font-mono-num {{ $fs['count'] > 0 ? 'font-bold text-amber-700' : 'text-slate-300' }}">
+                                    {{ $fs['count'] > 0 ? $fs['count'] : '-' }}
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono-num border-r border-slate-100 {{ $fs['tot'] > 0 ? 'font-semibold text-slate-700' : 'text-slate-300' }}">
+                                    {{ $fs['tot'] > 0 ? 'Rp ' . number_format($fs['tot'], 0, ',', '.') : '-' }}
+                                </td>
+                            @endforeach
+                            <td class="py-2.5 px-3 text-right font-mono-num font-extrabold text-emerald-700">
+                                {{ $rt['gr_total'] > 0 ? 'Rp ' . number_format($rt['gr_total'], 0, ',', '.') : '-' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="{{ 5 + $rekapKategoriCols->count() + ($rekapFypCols->count() * 2) }}" class="py-12 text-center">
+                                <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-2" style="background-color: {{ $themeColor1 }}14; color: {{ $themeColor1 }};">
+                                    <i data-lucide="award" class="w-5 h-5"></i>
+                                </div>
+                                <div class="text-xs font-bold text-slate-700">Belum ada rekap talent pada periode {{ $periodeLabel }}</div>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+                @if($rekapTalent->isNotEmpty())
+                <tfoot>
+                    <tr class="border-t border-slate-200 text-xs font-extrabold text-slate-800"
+                        style="background: linear-gradient(90deg, #f8fafc 0%, {{ $themeColor1 }}08 100%);">
+                        <td colspan="2" class="py-3 px-3 text-right uppercase tracking-wider text-[10.5px] text-slate-500">Total</td>
+                        @foreach($rekapKategoriCols as $kCol)
+                            @php $sumCol = $rekapTalent->sum(fn ($r) => $r['kat_counts'][$kCol] ?? 0); @endphp
+                            <td class="py-3 px-2.5 text-center font-mono-num">{{ $sumCol > 0 ? $sumCol : '-' }}</td>
+                        @endforeach
+                        <td class="py-3 px-2.5 text-center font-mono-num font-black" style="color: {{ $themeColor1 }};">{{ $rekapTalent->sum('jumlah') }}</td>
+                        <td class="py-3 px-2.5 border-r border-slate-200/70"></td>
+                        @foreach($rekapFypCols as $fc)
+                            @php
+                                $sumFCnt = $rekapTalent->sum(fn ($r) => $r['fyp_stats'][$fc['id']]['count'] ?? 0);
+                                $sumFTot = $rekapTalent->sum(fn ($r) => $r['fyp_stats'][$fc['id']]['tot'] ?? 0);
+                            @endphp
+                            <td class="py-3 px-2 text-center font-mono-num text-amber-700">{{ $sumFCnt > 0 ? $sumFCnt : '-' }}</td>
+                            <td class="py-3 px-2 text-right font-mono-num border-r border-slate-200/70 text-amber-800">{{ $sumFTot > 0 ? 'Rp ' . number_format($sumFTot, 0, ',', '.') : '-' }}</td>
+                        @endforeach
+                        <td class="py-3 px-3 text-right font-mono-num text-[13.5px] font-black text-emerald-700">
+                            Rp {{ number_format($rekapTalent->sum('gr_total'), 0, ',', '.') }}
+                        </td>
+                    </tr>
+                </tfoot>
+                @endif
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 3: RINCIAN BONUS & TIP GA -->
+    <div x-show="activeTab === 'bonus'" x-cloak class="space-y-3.5">
     <!-- 4. BULK ACTION & RESET BAR -->
     <div class="rounded-xl bg-white border border-slate-200/80 px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
         <form id="formBulkDestroyKonten" action="{{ route('host-live.konten.bulk-destroy') }}" method="POST" class="inline-flex items-center gap-2 m-0 p-0">
@@ -145,7 +585,7 @@
     </div>
 
     <!-- 5. CARD LIST VIEW (GROUPED BY KARYAWAN) -->
-    <div x-show="viewMode === 'list'" class="space-y-3">
+    <div x-show="viewMode === 'list'" x-cloak class="space-y-3">
         @forelse($kontenGrouped as $karId => $grp)
             @php
                 $kar = $grp->first()?->karyawan;
@@ -258,78 +698,157 @@
     </div>
 
     <!-- 6. TABLE VIEW (GROUPED BY KARYAWAN) -->
-    <div x-show="viewMode === 'table'" class="rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden" style="display: none;">
+    <div x-show="viewMode === 'table'" x-cloak class="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2"
+             style="background: linear-gradient(135deg, {{ $themeColor1 }}08, #ffffff 60%);">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl flex items-center justify-center border shadow-2xs"
+                     style="background-color: {{ $themeColor1 }}14; border-color: {{ $themeColor1 }}28; color: {{ $themeColor1 }};">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h3 class="text-[13px] font-extrabold text-slate-900 tracking-tight mb-0">Rincian Bonus Konten, FYP, Likes &amp; Tip GA</h3>
+                    <p class="text-[10.5px] text-slate-500 mb-0">Periode {{ $periodeLabel }} · Dikelompokkan per karyawan</p>
+                </div>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200/80 text-[10.5px] font-bold text-slate-600 shadow-2xs">
+                <span>{{ $kontenGrouped->count() }} karyawan</span>
+                <span class="text-slate-300">•</span>
+                <span style="color: {{ $themeColor1 }};">{{ $kontenRecords->count() }} catatan</span>
+            </div>
+        </div>
+
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse whitespace-nowrap">
+            <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="text-white" style="background-color: {{ $themeColor1 }};">
-                        <th colspan="8" class="px-3.5 py-2"><span class="text-xs font-bold flex items-center gap-2"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Konten, FYP, Likes &amp; Tip GA ({{ $periodeLabel }}) — Per Karyawan</span></th>
-                    </tr>
-                    <tr class="text-[11px] font-bold uppercase tracking-wider text-white/90" style="background-color: {{ $themeColor2 }};">
-                        <th class="py-2 px-3 w-10 text-center">
-                            <input type="checkbox" id="checkAllKonten" class="w-3.5 h-3.5 rounded border-white/50 cursor-pointer" title="Pilih Semua">
+                    <tr class="bg-slate-50/70 border-b border-slate-200/80 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                        <th class="py-2.5 px-3 w-10 text-center">
+                            <input type="checkbox" id="checkAllKonten" class="w-3.5 h-3.5 rounded border-slate-300 text-pink-600 cursor-pointer" title="Pilih Semua">
                         </th>
-                        <th class="py-2 px-3">Tanggal</th>
-                        <th class="py-2 px-3 text-center">Jenis</th>
-                        <th class="py-2 px-3 text-center">Jumlah</th>
-                        <th class="py-2 px-3 text-right">Views / Likes</th>
-                        <th class="py-2 px-3 text-right">Total Nominal</th>
-                        <th class="py-2 px-3">Judul / Link</th>
-                        <th class="py-2 px-3 text-center w-16">Aksi</th>
+                        <th class="py-2.5 px-3 w-28">Tanggal</th>
+                        <th class="py-2.5 px-3 min-w-[280px]">Konten &amp; Kategori</th>
+                        <th class="py-2.5 px-3 w-32">Jenis Bonus</th>
+                        <th class="py-2.5 px-3 w-14 text-center">Qty</th>
+                        <th class="py-2.5 px-3 w-40 text-right">Performa</th>
+                        <th class="py-2.5 px-3 w-36 text-right">Nominal</th>
+                        <th class="py-2.5 px-3 w-20 text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-xs">
+                <tbody class="divide-y divide-slate-100/90 text-xs">
                     @forelse($kontenGrouped as $karId => $grp)
                         @php
                             $kar = $grp->first()?->karyawan;
+                            $nama = $kar->nama_lengkap ?? '-';
+                            $initials = collect(explode(' ', trim($nama)))->filter()->take(2)->map(fn ($w) => strtoupper(substr($w, 0, 1)))->implode('') ?: 'K';
                             $totalKarBonus = (int) $grp->where('status', 'disetujui')->sum('total_nominal');
+                            $isCcKar = $kar?->isContentCreator() ?? false;
+                            $jabatanLabel = $kar?->jabatan?->nama_jabatan ?? ($isCcKar ? 'Content Creator' : 'Host Live');
+                            $rolePillCls = $isCcKar
+                                ? 'bg-pink-50 text-pink-700 border-pink-200/70'
+                                : 'bg-indigo-50 text-indigo-700 border-indigo-200/70';
                         @endphp
-                        <tr class="bg-slate-100/85 border-t border-b border-slate-200/80">
-                            <td colspan="5" class="py-2 px-3 font-extrabold text-slate-800">
-                                <div class="flex items-center gap-2">
-                                    <i data-lucide="user" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                                    <span>{{ $kar->nama_lengkap ?? '-' }}</span>
-                                    <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600">
-                                        {{ $kar?->jabatan?->nama_jabatan ?? ($kar?->isContentCreator() ? 'Content Creator' : 'Host Live') }}
+                        <tr class="border-t border-b border-slate-200/70"
+                            style="background: linear-gradient(90deg, {{ $themeColor1 }}08 0%, #f8fafc 55%, #ffffff 100%);">
+                            <td colspan="6" class="py-2.5 px-3">
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-[11px] border shadow-2xs"
+                                         style="background: linear-gradient(135deg, {{ $themeColor1 }}18, {{ $themeColor2 }}0d); border-color: {{ $themeColor1 }}28; color: {{ $themeColor1 }};">
+                                        {{ $initials }}
+                                    </div>
+                                    <span class="font-extrabold text-slate-900 text-[13px] tracking-tight">{{ $nama }}</span>
+                                    <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ $rolePillCls }}">
+                                        {{ $jabatanLabel }}
                                     </span>
-                                    <span class="text-[10.5px] font-mono-num text-slate-500">({{ $grp->count() }} item)</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10px] font-mono-num font-bold text-slate-600">
+                                        {{ $grp->count() }} item
+                                    </span>
                                 </div>
                             </td>
-                            <td class="py-2 px-3 text-right font-mono-num font-black text-emerald-700">
-                                Rp {{ number_format($totalKarBonus, 0, ',', '.') }}
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                <span class="font-mono-num font-extrabold text-emerald-700 text-xs">Rp {{ number_format($totalKarBonus, 0, ',', '.') }}</span>
                             </td>
-                            <td colspan="2" class="py-2 px-3 text-[10.5px] text-slate-500 font-semibold">Subtotal Karyawan</td>
+                            <td class="py-2 px-3"></td>
                         </tr>
                         @foreach($grp as $kr)
-                        <tr class="hover:bg-slate-50/80">
-                            <td class="py-1.5 px-3 text-center">
+                        @php
+                            $jenisBadge = match($kr->jenis) {
+                                'bonus_fyp' => 'bg-amber-50 text-amber-700 border-amber-200/80',
+                                'bonus_likes' => 'bg-pink-50 text-pink-700 border-pink-200/80',
+                                'tip_ga' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                                default => 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+                            };
+                            $jenisLabel = match($kr->jenis) {
+                                'bonus_fyp' => 'Bonus FYP',
+                                'bonus_likes' => 'Bonus Likes',
+                                'tip_ga' => 'Tip GA',
+                                default => 'Konten',
+                            };
+                            $rawTitle = trim((string) ($kr->judul_atau_link ?? ''));
+                            $tagPills = [];
+                            while (preg_match('/^\[([^\]]+)\]\s*(.*)$/s', $rawTitle, $m)) {
+                                $tagPills[] = trim($m[1]);
+                                $rawTitle = trim($m[2]);
+                            }
+                            $cleanTitle = $rawTitle !== '' ? $rawTitle : '-';
+                        @endphp
+                        <tr class="hover:bg-pink-50/20 transition-colors">
+                            <td class="py-2.5 px-3 text-center align-middle">
                                 <input type="checkbox" value="{{ $kr->id }}" class="konten-row-check w-3.5 h-3.5 rounded border-slate-300 text-pink-600 cursor-pointer">
                             </td>
-                            <td class="py-1.5 px-3 font-mono-num">{{ $kr->tanggal->format('d/m/Y') }}</td>
-                            <td class="py-1.5 px-3 text-center"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10.5px] uppercase">{{ str_replace('_', ' ', $kr->jenis) }}</span></td>
-                            <td class="py-1.5 px-3 text-center font-mono-num font-bold">{{ $kr->jumlah }}</td>
-                            <td class="py-1.5 px-3 text-right font-mono-num">
-                                <div>{{ number_format($kr->views) }} <span class="text-[10px] text-slate-400 font-sans">views</span></div>
-                                @if(($kr->likes ?? 0) > 0)
-                                    <div class="text-[10px] text-pink-600 font-semibold">{{ number_format($kr->likes) }} <span class="font-sans">likes</span></div>
+                            <td class="py-2.5 px-3 font-mono-num text-slate-600 whitespace-nowrap align-middle">
+                                <div class="font-semibold text-[11.5px]">{{ $kr->tanggal->format('d M Y') }}</div>
+                                @if($kr->status !== 'disetujui')
+                                    <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold {{ $kr->status === 'pending' ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-rose-50 text-rose-700 border border-rose-200/60' }}">
+                                        {{ ucfirst($kr->status) }}
+                                    </span>
                                 @endif
                             </td>
-                            <td class="py-1.5 px-3 text-right font-mono-num font-bold text-emerald-700">Rp {{ number_format($kr->total_nominal, 0, ',', '.') }}</td>
-                            <td class="py-1.5 px-3 text-slate-500 max-w-xs truncate">
-                                @if($kr->platform)
-                                    <span class="px-1.5 py-0.2 mr-1 rounded bg-slate-100 text-slate-600 text-[9.5px] font-bold uppercase">{{ $kr->platform }}</span>
-                                @endif
-                                <span>{{ $kr->judul_atau_link ?? '-' }}</span>
-                                @if($kr->link_konten)
-                                    <a href="{{ $kr->link_konten }}" target="_blank" rel="noopener noreferrer" class="ml-1.5 inline-flex items-center gap-0.5 text-[10.5px] font-bold hover:underline" style="color: {{ $themeColor1 }};">
-                                        <i data-lucide="external-link" class="w-3 h-3"></i><span>Buka</span>
-                                    </a>
+                            <td class="py-2.5 px-3 align-middle">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    @foreach($tagPills as $tp)
+                                        <span class="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200/70 text-[9.5px] font-bold shrink-0">{{ $tp }}</span>
+                                    @endforeach
+                                    <span class="text-slate-800 font-semibold leading-snug break-words">{{ $cleanTitle }}</span>
+                                    @if($kr->link_konten)
+                                        <a href="{{ $kr->link_konten }}" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-pink-50 text-[10px] font-bold transition" style="color: {{ $themeColor1 }};">
+                                            <i data-lucide="external-link" class="w-2.5 h-2.5"></i><span>Link</span>
+                                        </a>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-3 whitespace-nowrap align-middle">
+                                <span class="inline-flex px-2.5 py-0.5 rounded-full border font-bold text-[10px] {{ $jenisBadge }}">
+                                    {{ $jenisLabel }}
+                                </span>
+                            </td>
+                            <td class="py-2.5 px-3 text-center font-mono-num font-bold text-slate-700 align-middle">{{ $kr->jumlah }}</td>
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap align-middle">
+                                @if($kr->views > 0 || ($kr->likes ?? 0) > 0)
+                                    <div class="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                        @if($kr->views > 0)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-700 font-mono-num text-[10px] font-bold">
+                                                <i data-lucide="eye" class="w-3 h-3"></i>
+                                                <span>{{ number_format($kr->views) }}</span>
+                                            </span>
+                                        @endif
+                                        @if(($kr->likes ?? 0) > 0)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-50 border border-pink-200/70 text-pink-700 font-mono-num text-[10px] font-bold">
+                                                <i data-lucide="heart" class="w-3 h-3"></i>
+                                                <span>{{ number_format($kr->likes) }}</span>
+                                            </span>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-slate-300">-</span>
                                 @endif
                             </td>
-                            <td class="py-1.5 px-3 text-center">
+                            <td class="py-2.5 px-3 text-right font-mono-num font-extrabold text-emerald-700 whitespace-nowrap align-middle">
+                                Rp {{ number_format($kr->total_nominal, 0, ',', '.') }}
+                            </td>
+                            <td class="py-2.5 px-3 text-center whitespace-nowrap align-middle">
                                 <div class="inline-flex items-center gap-1">
                                     <button type="button"
-                                            class="btnEditKonten w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
+                                            class="btnEditKonten w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 inline-flex items-center justify-center cursor-pointer transition"
                                             title="Edit"
                                             data-id="{{ $kr->id }}"
                                             data-karyawan="{{ $kr->karyawan_id }}"
@@ -343,20 +862,43 @@
                                             data-link="{{ $kr->link_konten ?? '' }}"
                                             data-platform="{{ $kr->platform ?? '' }}"
                                             data-status="{{ $kr->status }}">
-                                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                     </button>
-                                    <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')<button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3 h-3"></i></button></form>
+                                    <form action="{{ route('host-live.konten.destroy', $kr) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">@csrf @method('DELETE')
+                                        <button type="submit" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 inline-flex items-center justify-center cursor-pointer transition" title="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>
                         @endforeach
                     @empty
-                        <tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">Belum ada catatan konten / FYP / Likes / Tip GA pada periode {{ $periodeLabel }}.</td></tr>
+                        <tr>
+                            <td colspan="8" class="py-12 text-center">
+                                <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-2" style="background-color: {{ $themeColor1 }}14; color: {{ $themeColor1 }};">
+                                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                                </div>
+                                <div class="text-xs font-bold text-slate-700">Belum ada catatan konten pada periode {{ $periodeLabel }}</div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">Klik <strong>Input Konten &amp; Tip GA</strong> untuk menambahkan data baru.</div>
+                            </td>
+                        </tr>
                     @endforelse
                 </tbody>
+                @if($kontenRecords->isNotEmpty())
+                <tfoot>
+                    <tr class="border-t border-slate-200 text-xs font-extrabold text-slate-800"
+                        style="background: linear-gradient(90deg, #f8fafc 0%, {{ $themeColor1 }}08 100%);">
+                        <td colspan="6" class="py-3 px-3 text-right uppercase tracking-wider text-[10.5px] text-slate-500">Grand Total Bonus Disetujui</td>
+                        <td class="py-3 px-3 text-right font-mono-num text-[13.5px] font-black text-emerald-700 whitespace-nowrap">
+                            Rp {{ number_format($stats['total_konten_bonus'], 0, ',', '.') }}
+                        </td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                @endif
             </table>
         </div>
     </div>
+    </div><!-- /TAB 2 -->
 </div>
 
 <!-- MODAL KONTEN / TIP GA -->
@@ -371,24 +913,12 @@
                 <form action="{{ route('host-live.konten.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
                     @csrf
                     <input type="hidden" name="platform" id="kontenPlatformInput">
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Video Konten <span class="text-slate-400 font-normal">(TikTok / IG / YouTube — opsional)</span></label>
-                        <div class="flex items-center gap-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="link-2" class="w-3.5 h-3.5"></i></div>
-                                <input type="url" name="link_konten" id="kontenLinkInput" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="https://www.tiktok.com/@username/video/...">
-                            </div>
-                            <button type="button" id="btnFetchKontenMeta" class="h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span id="btnFetchMetaLabel">Ambil Info</span>
-                            </button>
-                        </div>
-                        <p id="kontenMetaStatus" class="text-[10.5px] mt-1 mb-0 hidden"></p>
-                    </div>
+                    {{-- Disembunyikan: input manual by laporan tanpa wajib link --}}
 
                     <div class="field-group">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Tema</label>
                         <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="file-text" class="w-3.5 h-3.5"></i></div>
-                        <input type="text" name="judul" id="kontenJudulInput" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="Otomatis terisi dari link atau ketik manual"></div>
+                        <input type="text" name="judul" id="kontenJudulInput" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="Contoh: POV tas muat laptop 14 inch"></div>
                     </div>
 
                     <div class="field-group">
@@ -398,18 +928,29 @@
                         </select>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
-                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="tanggal" value="{{ date('Y-m-d') }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
-                        </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                        <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                        <input type="text" name="tanggal" value="{{ date('Y-m-d') }}" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="field-group">
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis <span class="text-rose-500">*</span></label>
                             <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="tag" class="w-3.5 h-3.5"></i></div>
                             <select name="jenis" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="konten">Konten (Host Rp 5rb + Auto FYP &amp; Likes CC)</option>
+                                <option value="konten">Konten (Tarif Jenis + Auto FYP &amp; Likes CC)</option>
                                 <option value="tip_ga">Tip Giveaway (Default Rp {{ number_format($rateGa, 0, ',', '.') }})</option>
+                            </select></div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Kategori Konten</label>
+                            <div class="relative"><div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="layers" class="w-3.5 h-3.5"></i></div>
+                            <select name="kategori_plan" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <option value="">Default (Rp {{ number_format($rateKonten, 0, ',', '.') }})</option>
+                                @foreach(($kontenKategoriRates ?? collect())->where('is_aktif', true) as $krCat)
+                                    <option value="{{ $krCat->nama_aturan }}">{{ $krCat->nama_aturan }} (Rp {{ number_format($krCat->nominal, 0, ',', '.') }})</option>
+                                @endforeach
                             </select></div>
                         </div>
                     </div>
@@ -458,20 +999,7 @@
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="platform" id="ek_platform">
-
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Video Konten</label>
-                        <div class="flex items-center gap-2">
-                            <div class="relative flex-1">
-                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="link-2" class="w-3.5 h-3.5"></i></div>
-                                <input type="url" name="link_konten" id="ek_link" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200" placeholder="https://www.tiktok.com/@username/video/...">
-                            </div>
-                            <button type="button" id="btnFetchEditKontenMeta" class="h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span id="btnFetchEditMetaLabel">Ambil Info</span>
-                            </button>
-                        </div>
-                        <p id="ek_meta_status" class="text-[10.5px] mt-1 mb-0 hidden"></p>
-                    </div>
+                    {{-- Disembunyikan: edit manual by laporan tanpa link --}}
 
                     <div class="field-group">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Keterangan</label>
@@ -566,8 +1094,24 @@
                 </div>
                 <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div class="modal-body p-5 bg-white">
-                <form action="{{ route('host-live.konten.fyp-tiers.save') }}" method="POST" class="space-y-4">
+            <div class="modal-body p-5 bg-white" x-data="{ fypTab: 'umum' }">
+                <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70 mb-4">
+                    <button type="button" @click="fypTab = 'umum'"
+                            :class="fypTab === 'umum' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                            class="flex-1 h-[32px] px-3 rounded-lg text-xs font-bold transition cursor-pointer">
+                        Talent / Host Live (Umum)
+                    </button>
+                    <button type="button" @click="fypTab = 'cc'"
+                            :class="fypTab === 'cc' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                            class="flex-1 h-[32px] px-3 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5">
+                        <span>Khusus Content Creator (CC)</span>
+                        @if(($ccFypTiers ?? collect())->where('is_aktif', true)->isNotEmpty())
+                            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-pink-100 text-pink-700">{{ ($ccFypTiers ?? collect())->where('is_aktif', true)->count() }}</span>
+                        @endif
+                    </button>
+                </div>
+
+                <form x-show="fypTab === 'umum'" action="{{ route('host-live.konten.fyp-tiers.save') }}" method="POST" class="space-y-4">
                     @csrf
                     <div class="rounded-xl border border-slate-200 overflow-hidden">
                         <table class="w-full text-left border-collapse">
@@ -605,6 +1149,52 @@
                     <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
                         <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tier FYP</span></button>
+                    </div>
+                </form>
+
+                <form x-show="fypTab === 'cc'" x-cloak action="{{ route('host-live.konten.cc-fyp-tiers.save') }}" method="POST" class="space-y-4">
+                    @csrf
+                    <div class="rounded-xl bg-pink-50/70 border border-pink-200/80 px-3 py-2 text-[11px] text-pink-900">
+                        Nominal di tab ini khusus untuk <strong>Content Creator (CC)</strong> saat video mencapai target views FYP. Jika belum ada tier CC yang aktif, CC otomatis mengikuti tier umum.
+                    </div>
+                    <div class="rounded-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                                    <th class="py-2 px-3">Nama Tier CC</th>
+                                    <th class="py-2 px-3 w-36">Min. Views</th>
+                                    <th class="py-2 px-3 w-40">Nominal Bonus (Rp)</th>
+                                    <th class="py-2 px-3 text-center w-20">Aktif</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-xs">
+                                @forelse(($ccFypTiers ?? collect()) as $tier)
+                                <tr>
+                                    <td class="py-2 px-3"><input type="text" name="tiers[{{ $tier->id }}][nama_aturan]" value="{{ $tier->nama_aturan }}" required class="w-full h-[34px] px-2.5 text-xs font-semibold rounded-lg border border-slate-200"></td>
+                                    <td class="py-2 px-3"><input type="number" name="tiers[{{ $tier->id }}][min_views]" value="{{ $tier->min_views }}" min="1" required class="w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></td>
+                                    <td class="py-2 px-3"><input type="text" name="tiers[{{ $tier->id }}][nominal]" value="{{ $tier->nominal }}" required class="money w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></td>
+                                    <td class="py-2 px-3 text-center"><input type="checkbox" name="tiers[{{ $tier->id }}][is_aktif]" value="1" @checked($tier->is_aktif) class="w-4 h-4 rounded border-slate-300 text-pink-600 cursor-pointer"></td>
+                                </tr>
+                                @empty
+                                <tr><td colspan="4" class="py-4 px-3 text-center text-xs text-slate-400">Belum ada tier FYP khusus CC. Tambahkan di bawah ini.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+                        <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-pink-600"></i>
+                            <span>Tambah Tier FYP Khusus CC <span class="text-slate-400 font-normal">(Opsional)</span></span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" name="new_nama_aturan" placeholder="Nama Tier (mis. FYP CC > 50K)" class="h-[34px] px-2.5 text-xs rounded-lg border border-slate-200 bg-white">
+                            <input type="number" name="new_min_views" min="1" placeholder="Min. Views (mis. 50000)" class="h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
+                            <input type="text" name="new_nominal" placeholder="Nominal Bonus (Rp)" class="money h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
+                        </div>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tier FYP CC</span></button>
                     </div>
                 </form>
             </div>
@@ -669,6 +1259,67 @@
                     <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
                         <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tier Likes</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ATUR TARIF BONUS PER JENIS KONTEN -->
+<div class="modal fade" id="modalAturKategoriKonten" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 640px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white bg-indigo-600">
+                        <i data-lucide="tags" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Pengaturan Bonus Per Jenis Konten</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Tarif bonus talent (Host/Staff) untuk tiap kategori video (Launching, Nodong, dll.)</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form action="{{ route('host-live.konten.kategori-rates.save') }}" method="POST" class="space-y-4">
+                    @csrf
+                    <div class="rounded-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                                    <th class="py-2 px-3">Jenis Konten</th>
+                                    <th class="py-2 px-3 w-44">Nominal Bonus (Rp)</th>
+                                    <th class="py-2 px-3 text-center w-20">Aktif</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-xs">
+                                @forelse(($kontenKategoriRates ?? collect()) as $katRule)
+                                <tr>
+                                    <td class="py-2 px-3"><input type="text" name="rates[{{ $katRule->id }}][nama_aturan]" value="{{ $katRule->nama_aturan }}" required class="w-full h-[34px] px-2.5 text-xs font-semibold rounded-lg border border-slate-200"></td>
+                                    <td class="py-2 px-3"><input type="text" name="rates[{{ $katRule->id }}][nominal]" value="{{ $katRule->nominal }}" required class="money w-full h-[34px] px-2.5 text-xs font-mono-num font-bold rounded-lg border border-slate-200"></td>
+                                    <td class="py-2 px-3 text-center"><input type="checkbox" name="rates[{{ $katRule->id }}][is_aktif]" value="1" @checked($katRule->is_aktif) class="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"></td>
+                                </tr>
+                                @empty
+                                <tr><td colspan="3" class="py-4 px-3 text-center text-xs text-slate-400">Belum ada tarif jenis konten.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+                        <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            <span>Tambah Jenis Konten Baru <span class="text-slate-400 font-normal">(Opsional)</span></span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input type="text" name="new_nama_aturan" placeholder="Nama Jenis (mis. Affiliate)" class="h-[34px] px-2.5 text-xs rounded-lg border border-slate-200 bg-white">
+                            <input type="text" name="new_nominal" placeholder="Nominal Bonus (Rp)" class="money h-[34px] px-2.5 text-xs font-mono-num rounded-lg border border-slate-200 bg-white">
+                        </div>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Tarif Jenis</span></button>
                     </div>
                 </form>
             </div>
@@ -767,6 +1418,80 @@
                     <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
                         <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Cek Link &amp; Generate</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDIT LAPORAN VIDEO -->
+<div class="modal fade" id="modalEditVideoReport" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 660px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background-color: {{ $themeColor1 }};">
+                        <i data-lucide="clapperboard" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Edit Laporan Video</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Perbarui detail video, talent terlibat, dan metrik (bonus otomatis disesuaikan)</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="modal-body p-5 bg-white">
+                <form id="formEditVideoReport" action="" method="POST" class="space-y-3 v2-validate" novalidate>
+                    @csrf @method('PUT')
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="field-group sm:col-span-2">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Judul Konten / Tema <span class="text-rose-500">*</span></label>
+                            <input type="text" name="judul" id="ev_judul" data-required="Judul wajib diisi" class="w-full h-[36px] px-3 text-xs rounded-lg border border-slate-200">
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tas / Varian</label>
+                            <input type="text" name="nama_tas" id="ev_tas" placeholder="Opsional" class="w-full h-[36px] px-3 text-xs rounded-lg border border-slate-200">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Talent Terlibat <span class="text-rose-500">*</span></label>
+                        <select name="karyawan_ids[]" id="ev_talents" multiple data-required="Pilih minimal 1 talent" class="select2 w-full text-xs rounded-lg border border-slate-200">
+                            @foreach($karyawanList as $h)<option value="{{ $h->id }}">{{ $h->nama_lengkap }}{{ $h->jabatan ? ' — ' . $h->jabatan->nama_jabatan : '' }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                            <input type="text" name="tanggal" id="ev_tanggal" data-required="Wajib diisi" class="flatpickr-date w-full h-[36px] px-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Kategori Konten</label>
+                            <select name="kategori_plan" id="ev_kategori" class="select2 w-full h-[36px] px-3 text-xs rounded-lg border border-slate-200">
+                                <option value="">Umum</option>
+                                @foreach(($kontenKategoriRates ?? collect())->where('is_aktif', true) as $krCat)
+                                    <option value="{{ $krCat->nama_aturan }}">{{ $krCat->nama_aturan }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Views</label>
+                            <input type="number" name="views" id="ev_views" min="0" class="w-full h-[36px] px-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Likes</label>
+                            <input type="number" name="likes" id="ev_likes" min="0" class="w-full h-[36px] px-3 text-xs font-mono-num rounded-lg border border-slate-200">
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Link Video</label>
+                            <input type="url" name="link_konten" id="ev_link" placeholder="https://..." class="w-full h-[36px] px-3 text-xs rounded-lg border border-slate-200">
+                        </div>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};"><i data-lucide="save" class="w-3.5 h-3.5"></i><span>Simpan Perubahan</span></button>
                     </div>
                 </form>
             </div>
@@ -874,6 +1599,24 @@
         $('#ek_meta_status').addClass('hidden').text('');
         window.TweelyForm?.clearAll('#formEditKonten');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditKonten'), { backdrop: 'static', keyboard: false }).show();
+    });
+
+    $(document).on('click', '.btnEditVideoReport', function () {
+        const d = $(this).data();
+        $('#formEditVideoReport').attr('action', '/operasional/host-live/konten-video/' + d.id);
+        $('#ev_judul').val(d.judul || '');
+        $('#ev_tas').val(d.tas || '');
+        const evTgl = document.getElementById('ev_tanggal');
+        if (evTgl?._flatpickr) evTgl._flatpickr.setDate(d.tanggal, true);
+        else $('#ev_tanggal').val(d.tanggal || '');
+        $('#ev_kategori').val(d.kategori && d.kategori !== 'Umum' ? d.kategori : '').trigger('change');
+        $('#ev_views').val(d.views || 0);
+        $('#ev_likes').val(d.likes || 0);
+        $('#ev_link').val(d.link || '');
+        const talents = Array.isArray(d.talents) ? d.talents.map(String) : [];
+        $('#ev_talents').val(talents).trigger('change');
+        window.TweelyForm?.clearAll('#formEditVideoReport');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditVideoReport'), { backdrop: 'static', keyboard: false }).show();
     });
 </script>
 @endpush

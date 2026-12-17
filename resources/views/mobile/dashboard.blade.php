@@ -267,6 +267,14 @@
                     </div>
                     <span class="text-[11px] font-semibold text-gray-700 leading-tight">Pinjaman</span>
                 </a>
+                @if($karyawan?->isContentCreator())
+                    <a href="{{ route('mobile.konten') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: #fce4ec; color: #c2185b;">
+                            <ion-icon name="videocam-outline" style="font-size:22px;"></ion-icon>
+                        </div>
+                        <span class="text-[11px] font-semibold text-gray-700 leading-tight">Laporan Video</span>
+                    </a>
+                @endif
                 <a href="{{ route('mobile.profil') }}" class="bg-white rounded-[15px] py-3 px-1 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center active:scale-95 transition">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-1.5" style="background: #e3f2fd; color: #1976d2;">
                         <ion-icon name="person-outline" style="font-size:22px;"></ion-icon>
@@ -278,6 +286,27 @@
 
         {{-- ===== HISTORI ABSENSI 30 HARI TERAKHIR (CARD FULL WIDTH) ===== --}}
         <div class="px-4 mt-4 fade-in" style="animation-delay:.35s">
+            @if($karyawan?->isHostLive())
+                @php
+                    $belumLaporCnt = $histori30Hari->filter(fn($h) => $h->jam_checkout !== null && !$h->report)->count();
+                @endphp
+                @if($belumLaporCnt > 0)
+                    <a href="{{ route('mobile.histori') }}"
+                       class="mb-3 rounded-[14px] px-3.5 py-2.5 bg-amber-50 border border-amber-200 flex items-center justify-between gap-2.5 active:scale-[0.99] transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                <ion-icon name="bar-chart-outline" class="text-base"></ion-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-amber-950">{{ $belumLaporCnt }} Sesi Belum Lapor Penjualan</div>
+                                <div class="text-[10.5px] text-amber-700 truncate">Ketuk untuk isi Qty Terjual &amp; Tap Layar</div>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[10.5px] font-bold shrink-0">Lapor</span>
+                    </a>
+                @endif
+            @endif
+
             <div class="flex items-center justify-between px-1 mb-2">
                 <span class="text-xs font-extrabold text-gray-800">Histori 30 Hari Terakhir</span>
                 <a href="{{ route('mobile.histori') }}" class="text-[11px] font-bold" style="color: {{ $t['primary'] }};">Lihat Semua &rarr;</a>

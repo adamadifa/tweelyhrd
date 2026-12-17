@@ -106,8 +106,18 @@
                     <td style="border-left: 3px solid {{ $c }}; background: {{ $c }}12;">
                         <strong>{{ $kar->nama_lengkap }}</strong> <span style="color: #64748b; font-size: 10px;">({{ $kar->nik }})</span>
                     </td>
-                    <td class="text-center">{{ $r['dijadwalkan'] }}</td>
-                    <td class="text-center"><strong>{{ $r['hadir'] }}</strong></td>
+                    <td class="text-center">
+                        {{ $r['dijadwalkan'] }}
+                        @if(($r['dibackup'] ?? 0) > 0)
+                            <div style="font-size: 9px; color: #b45309;">Dibackup: {{ $r['dibackup'] }}</div>
+                        @endif
+                    </td>
+                    <td class="text-center">
+                        <strong>{{ $r['hadir'] }}</strong>
+                        @if(($r['backup_sesi'] ?? 0) > 0)
+                            <div style="font-size: 9px; color: #0369a1;">+{{ $r['backup_sesi'] }} Backup</div>
+                        @endif
+                    </td>
                     <td class="text-center">{{ $r['penuh'] }}</td>
                     <td class="text-center">{{ $r['pulang_cepat_sakit'] + $r['pulang_cepat_lain'] }}</td>
                     <td class="text-center">{{ $r['kosong'] }}</td>
@@ -165,9 +175,17 @@
         </thead>
         <tbody>
             @forelse($sessions as $s)
+                @php
+                    $isBackupSesi = $s->schedule && (int) $s->schedule->karyawan_id !== (int) $s->karyawan_id;
+                @endphp
                 <tr>
                     <td>{{ $s->tanggal->format('d/m/Y') }}</td>
-                    <td><strong>{{ $s->karyawan->nama_lengkap ?? '-' }}</strong></td>
+                    <td>
+                        <strong>{{ $s->karyawan->nama_lengkap ?? '-' }}</strong>
+                        @if($isBackupSesi)
+                            <div style="font-size: 9px; color: #b45309;">Backup: {{ $s->schedule->karyawan->nama_lengkap ?? '-' }}</div>
+                        @endif
+                    </td>
                     <td style="text-transform: uppercase;">{{ $s->platform }} · Shift {{ $s->shift->shift_ke ?? '-' }}</td>
                     <td class="text-center">{{ $s->jam_checkin?->format('H:i') ?? '--:--' }} – {{ $s->jam_checkout?->format('H:i') ?? 'Live' }}</td>
                     <td class="text-center">{{ $s->durasi_menit_aktual }} mnt</td>

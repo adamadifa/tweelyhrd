@@ -32,8 +32,8 @@
     <div class="px-5 pt-10 pb-12 text-white relative overflow-hidden shrink-0"
          style="background: linear-gradient(135deg, {{ $tc1 }} 0%, {{ $tc2 }} 100%);">
         <div class="max-w-md mx-auto flex items-center gap-3.5 relative z-10">
-            <div class="w-12 h-12 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <ion-icon name="flower-outline" class="text-2xl text-white"></ion-icon>
+            <div class="w-12 h-12 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}" alt="Logo" class="w-10 h-10 object-contain">
             </div>
             <div>
                 <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Tweely HRD</h1>

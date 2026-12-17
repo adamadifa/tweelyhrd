@@ -12,16 +12,25 @@ use App\Models\HostShift;
 use App\Models\HostShiftRate;
 use App\Models\IzinPengajuan;
 use App\Models\Karyawan;
+use App\Models\KontenGaRecord;
 use App\Models\KpiPenilaian;
 use App\Models\MasterCuti;
 use App\Models\MasterPlatform;
 use App\Models\NegativePoint;
+use App\Models\PengaturanPerusahaan;
 use App\Models\Pinjaman;
 use App\Models\Presensi;
 use App\Models\SlipGaji;
 use App\Models\User;
 use App\Support\Policy;
 use App\Support\WorkScheduleResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -99,6 +108,8 @@ class MobilePortalController extends Controller
         $jadwalHariIni = $karyawan
             ? HostSchedule::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->get()
             : collect();
+        $semuaJadwalHariIni = HostSchedule::with(['shift', 'karyawan'])->whereDate('tanggal', $today)->get();
+        $semuaSesiHariIni = HostLiveSession::with('karyawan')->whereDate('tanggal', $today)->get();
 
         $sesiTerbaruHariIni = $karyawan
             ? HostLiveSession::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->orderByDesc('id')->first()
@@ -207,6 +218,8 @@ class MobilePortalController extends Controller
         $jadwalHariIni = $karyawan
             ? HostSchedule::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->get()
             : collect();
+        $semuaJadwalHariIni = HostSchedule::with(['shift', 'karyawan'])->whereDate('tanggal', $today)->get();
+        $semuaSesiHariIni = HostLiveSession::with('karyawan')->whereDate('tanggal', $today)->get();
 
         $sesiTerbaruHariIni = $karyawan
             ? HostLiveSession::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->orderByDesc('id')->first()
@@ -234,6 +247,8 @@ class MobilePortalController extends Controller
             'platforms',
             'shifts',
             'jadwalHariIni',
+            'semuaJadwalHariIni',
+            'semuaSesiHariIni',
             'sesiHariIni',
             'hariLiburHariIni',
             'cabang',
@@ -249,18 +264,34 @@ class MobilePortalController extends Controller
         ));
     }
 
-    public function histori()
+    public function histori(Request $request)
     {
         $karyawan = $this->currentKaryawan();
+        $bulan = (string) $request->query('bulan', now()->format('Y-m'));
+        if (!preg_match('/^\d{4}-\d{2}$/', $bulan)) {
+            $bulan = now()->format('Y-m');
+        }
+        [$yr, $mo] = array_map('intval', explode('-', $bulan));
+
         $historiPresensi = $karyawan
-            ? Presensi::where('karyawan_id', $karyawan->id)->orderByDesc('tanggal')->limit(30)->get()
+            ? Presensi::where('karyawan_id', $karyawan->id)
+                ->whereYear('tanggal', $yr)
+                ->whereMonth('tanggal', $mo)
+                ->orderByDesc('tanggal')
+                ->get()
             : collect();
 
         $sesiList = $karyawan
-            ? HostLiveSession::with(['shift', 'report'])->where('karyawan_id', $karyawan->id)->orderByDesc('tanggal')->limit(30)->get()
+            ? HostLiveSession::with(['shift', 'report'])
+                ->where('karyawan_id', $karyawan->id)
+                ->whereYear('tanggal', $yr)
+                ->whereMonth('tanggal', $mo)
+                ->orderByDesc('tanggal')
+                ->orderByDesc('id')
+                ->get()
             : collect();
 
-        return view('mobile.histori', compact('karyawan', 'historiPresensi', 'sesiList'));
+        return view('mobile.histori', compact('karyawan', 'historiPresensi', 'sesiList', 'bulan'));
     }
 
     public function storePresensi(Request $request)
@@ -386,7 +417,7 @@ class MobilePortalController extends Controller
         return (int) round(2 * $r * asin(sqrt($a)));
     }
 
-    private function saveBase64Selfie(?string $base64, string $prefix): ?string
+    private function saveBase64Selfie(?string $base64, string $prefix, string $dir = 'absensi'): ?string
     {
         if (!$base64 || !str_contains($base64, 'base64,')) {
             return null;
@@ -396,7 +427,7 @@ class MobilePortalController extends Controller
         if (!$binary) {
             return null;
         }
-        $path = 'absensi/' . $prefix . '-' . time() . '.jpg';
+        $path = trim($dir, '/') . '/' . $prefix . '-' . time() . '.jpg';
         Storage::disk('public')->put($path, $binary);
         return $path;
     }
@@ -529,8 +560,28 @@ class MobilePortalController extends Controller
 
         $fotoPath = $this->saveBase64Selfie($request->input('foto_selfie'), 'live-in-' . $karyawan->nik . '-' . $today . '-s' . $shift->shift_ke);
 
+        $schedule = !empty($data['host_schedule_id'])
+            ? HostSchedule::with('karyawan')->find($data['host_schedule_id'])
+            : HostSchedule::with('karyawan')
+                ->whereDate('tanggal', $today)
+                ->where('platform', $data['platform'])
+                ->where('host_shift_id', $shift->id)
+                ->first();
+
+        $isAutoBackup = false;
+        $backupOwnerName = null;
+        if ($schedule && (int) $schedule->karyawan_id !== (int) $karyawan->id) {
+            $isAutoBackup = true;
+            $backupOwnerName = $schedule->karyawan->nama_lengkap ?? null;
+            $schedule->update([
+                'backup_tipe' => $karyawan->isHostLive() ? 'host_lain' : 'staff_kantor',
+                'backup_oleh_karyawan_id' => $karyawan->id,
+                'status' => $schedule->status === 'kosong' ? 'terjadwal' : $schedule->status,
+            ]);
+        }
+
         HostLiveSession::create([
-            'host_schedule_id' => $data['host_schedule_id'] ?? null,
+            'host_schedule_id' => $schedule?->id ?? ($data['host_schedule_id'] ?? null),
             'karyawan_id' => $karyawan->id,
             'host_shift_id' => $shift->id,
             'tanggal' => $today,
@@ -545,9 +596,13 @@ class MobilePortalController extends Controller
             'upah_terhitung' => 0,
         ]);
 
+        $backupNote = $isAutoBackup
+            ? ' · Otomatis tercatat sebagai Backup' . ($backupOwnerName ? " ({$backupOwnerName})" : '')
+            : '';
+
         return redirect()->route('mobile.dashboard')->with(
             'success',
-            "Gas live! Absen Masuk Shift {$shift->shift_ke} (" . strtoupper($data['platform']) . ') tercatat pukul ' . $now->format('H:i') . ' WIB. Semangat cuan!'
+            "Gas live! Absen Masuk Shift {$shift->shift_ke} (" . strtoupper($data['platform']) . ') tercatat pukul ' . $now->format('H:i') . " WIB{$backupNote}."
         );
     }
 
@@ -622,10 +677,81 @@ class MobilePortalController extends Controller
 
         $this->simpanLaporanSesi($session, $request, $data, $screenshotPath);
 
-        return redirect()->route('mobile.dashboard')->with(
-            'success',
-            "Mantap! Absen Pulang & laporan Shift {$shift->shift_ke} tersimpan. Estimasi upah: Rp " . number_format($upah, 0, ',', '.')
+        $hasSalesData = ((int) ($data['qty_terjual'] ?? 0) > 0) || ((int) ($data['tap_layar'] ?? 0) > 0) || $screenshotPath;
+        $msg = $hasSalesData
+            ? "Mantap! Absen Pulang & laporan Shift {$shift->shift_ke} tersimpan. Estimasi upah: Rp " . number_format($upah, 0, ',', '.')
+            : "Absen Pulang Shift {$shift->shift_ke} berhasil! Estimasi upah: Rp " . number_format($upah, 0, ',', '.') . '. Silakan laporkan penjualan di Riwayat Presensi.';
+
+        return redirect()->route('mobile.dashboard')->with('success', $msg);
+    }
+
+    public function storeHostLaporan(Request $request, HostLiveSession $session)
+    {
+        $karyawan = $this->currentKaryawan();
+        if (!$karyawan || (int) $session->karyawan_id !== (int) $karyawan->id) {
+            return back()->with('error', 'Akses sesi live tidak valid.');
+        }
+
+        $existing = $session->report;
+        if ($existing && $existing->status === 'disetujui') {
+            return back()->with('error', 'Laporan penjualan yang sudah disetujui tidak dapat diubah.');
+        }
+
+        $data = $request->validate([
+            'qty_terjual' => ['required', 'integer', 'min:0'],
+            'tap_layar' => ['required', 'integer', 'min:0'],
+            'is_cohost' => ['nullable', 'boolean'],
+            'screenshot' => ['nullable', 'image', 'max:2048'],
+            'screenshot_base64' => ['nullable', 'string'],
+        ], [
+            'qty_terjual.required' => 'Qty terjual wajib diisi.',
+            'tap_layar.required' => 'Tap layar wajib diisi.',
+            'screenshot.image' => 'File screenshot harus berupa gambar.',
+            'screenshot.max' => 'Ukuran screenshot maksimal 2 MB.',
+        ]);
+
+        $hasBase64Ss = str_starts_with(trim((string) ($data['screenshot_base64'] ?? '')), 'data:image');
+        if (Policy::enabled('host_wajib_screenshot_aktif', false) && !$request->hasFile('screenshot') && !$hasBase64Ss && !$existing?->screenshot) {
+            return back()->with('error', 'Screenshot bukti live wajib diunggah atau difoto.');
+        }
+
+        $screenshotPath = $existing?->screenshot;
+        if ($request->hasFile('screenshot')) {
+            if ($screenshotPath) {
+                Storage::disk('public')->delete($screenshotPath);
+            }
+            $screenshotPath = $request->file('screenshot')->store('host_reports', 'public');
+        } elseif ($hasBase64Ss) {
+            $savedPath = $this->saveBase64Selfie($data['screenshot_base64'], 'host-ss-' . $session->id . '-' . time(), 'host_reports');
+            if ($savedPath) {
+                if ($screenshotPath) {
+                    Storage::disk('public')->delete($screenshotPath);
+                }
+                $screenshotPath = $savedPath;
+            }
+        }
+
+        $bagiDua = Policy::enabled('host_cohost_bagi_dua', false);
+        $isCohost = $request->boolean('is_cohost');
+        $qty = (int) $data['qty_terjual'];
+        $qtyEfektif = ($isCohost && $bagiDua) ? round($qty / 2, 2) : (float) $qty;
+
+        HostLiveReport::updateOrCreate(
+            ['host_live_session_id' => $session->id],
+            [
+                'karyawan_id' => $session->karyawan_id,
+                'tanggal' => $session->tanggal->toDateString(),
+                'platform' => $session->platform,
+                'qty_terjual' => $qty,
+                'is_cohost' => $isCohost,
+                'qty_efektif' => $qtyEfektif,
+                'tap_layar' => (int) $data['tap_layar'],
+                'screenshot' => $screenshotPath,
+                'status' => 'pending',
+            ]
         );
+
+        return back()->with('success', 'Laporan penjualan live berhasil disimpan.');
     }
 
     private function validateHostGpsAndSelfie(Request $request, Karyawan $karyawan): ?string
@@ -764,10 +890,7 @@ class MobilePortalController extends Controller
         $laranganList = HariLaranganIzin::where('is_aktif', true)->get();
         foreach (CarbonPeriod::create($data['tanggal_mulai'], $data['tanggal_selesai']) as $tgl) {
             foreach ($laranganList as $rule) {
-                $match = ($rule->tipe_aturan === 'hari_mingguan' && (int) $tgl->dayOfWeekIso === (int) $rule->hari_ke)
-                    || ($rule->tipe_aturan === 'tanggal_kembar' && $tgl->day === $tgl->month)
-                    || ($rule->tipe_aturan === 'tanggal_khusus' && $rule->tanggal_khusus && $tgl->isSameDay($rule->tanggal_khusus));
-                if ($match) {
+                if ($rule->matchesDate($tgl) && $rule->appliesToKaryawan($karyawan)) {
                     $isHariLarangan = true;
                     $warnings[] = "Tanggal {$tgl->format('d/m/Y')} termasuk {$rule->nama_aturan}";
                 }
@@ -855,6 +978,414 @@ class MobilePortalController extends Controller
         }
 
         return app(PayrollController::class)->cetakPdf($slip);
+    }
+
+    public function konten(Request $request)
+    {
+        return view('mobile.konten', $this->buildMobileKontenData($request));
+    }
+
+    public function kontenPdf(Request $request)
+    {
+        $data = $this->buildMobileKontenData($request);
+        $videoGroups = $data['videoGroups'];
+        $videoByKategori = $videoGroups->groupBy(fn ($v) => strtoupper($v['kategori'] ?: 'UMUM'));
+        $setting = PengaturanPerusahaan::first();
+        $bulanLabel = Carbon::createFromFormat('Y-m', $data['bulan'])->translatedFormat('F Y');
+        $namaSlug = preg_replace('/[^a-zA-Z0-9]+/', '_', (string) ($data['karyawan']?->nama_lengkap ?? 'CC'));
+
+        $pdf = Pdf::loadView('mobile.konten_pdf', [
+            'karyawan' => $data['karyawan'],
+            'bulan' => $data['bulan'],
+            'bulanLabel' => $bulanLabel,
+            'videoGroups' => $videoGroups,
+            'videoByKategori' => $videoByKategori,
+            'kontenKategoriRates' => $data['kontenKategoriRates'],
+            'rekapKategoriCols' => $data['rekapKategoriCols'],
+            'rekapTalent' => $data['rekapTalent'],
+            'setting' => $setting,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download("Laporan_Video_{$data['bulan']}_{$namaSlug}.pdf");
+    }
+
+    public function kontenExcel(Request $request)
+    {
+        $data = $this->buildMobileKontenData($request);
+        $videoGroups = $data['videoGroups'];
+        $videoByKategori = $videoGroups->groupBy(fn ($v) => strtoupper($v['kategori'] ?: 'UMUM'));
+        $bulanLabel = Carbon::createFromFormat('Y-m', $data['bulan'])->translatedFormat('F Y');
+        $namaSlug = preg_replace('/[^a-zA-Z0-9]+/', '_', (string) ($data['karyawan']?->nama_lengkap ?? 'CC'));
+
+        $spreadsheet = new Spreadsheet();
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'C2185B']],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $groupStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '880E4F'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FCE7F3']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $totalStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E293B'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $cellBorder = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ];
+
+        // SHEET 1: LAPORAN VIDEO (GROUPED BY KATEGORI)
+        $s1 = $spreadsheet->getActiveSheet();
+        $s1->setTitle('Laporan Video');
+        $s1->setCellValue('A1', 'LAPORAN PRODUKSI VIDEO — ' . strtoupper($bulanLabel));
+        $s1->mergeCells('A1:G1');
+        $s1->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+
+        $row = 3;
+        foreach (['No', 'Tanggal', 'Judul Konten', 'Tas / Varian', 'Views', 'Likes', 'Talent'] as $ci => $h) {
+            $s1->setCellValue(Coordinate::stringFromColumnIndex($ci + 1) . $row, $h);
+        }
+        $s1->getStyle("A{$row}:G{$row}")->applyFromArray($headerStyle);
+        $row++;
+
+        foreach ($videoByKategori as $katName => $katItems) {
+            $s1->setCellValue("A{$row}", $katName . ' (' . $katItems->count() . ' video)');
+            $s1->mergeCells("A{$row}:G{$row}");
+            $s1->getStyle("A{$row}:G{$row}")->applyFromArray($groupStyle);
+            $row++;
+
+            foreach ($katItems as $idx => $vr) {
+                $s1->setCellValue("A{$row}", $idx + 1);
+                $s1->setCellValue("B{$row}", $vr['tanggal']?->format('d/m/Y') ?? '-');
+                $s1->setCellValue("C{$row}", $vr['judul_only'] ?: $vr['judul']);
+                $s1->setCellValue("D{$row}", ($vr['nama_tas'] ?? '') !== '' ? $vr['nama_tas'] : '-');
+                $s1->setCellValue("E{$row}", (int) $vr['views']);
+                $s1->setCellValue("F{$row}", (int) $vr['likes']);
+                $s1->setCellValue("G{$row}", $vr['talents']->implode(', ') ?: '-');
+                $s1->getStyle("A{$row}:G{$row}")->applyFromArray($cellBorder);
+                $s1->getStyle("E{$row}:F{$row}")->getNumberFormat()->setFormatCode('#,##0');
+                $row++;
+            }
+        }
+        foreach (range('A', 'G') as $col) {
+            $s1->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        // SHEET 2: REKAP PER TALENT
+        $s2 = $spreadsheet->createSheet();
+        $s2->setTitle('Rekap Talent');
+        $katCols = $data['rekapKategoriCols'];
+        $totalCols2 = 4 + $katCols->count();
+        $lastCol2 = Coordinate::stringFromColumnIndex($totalCols2);
+
+        $s2->setCellValue('A1', 'REKAP PRODUKSI PER TALENT — ' . strtoupper($bulanLabel));
+        $s2->mergeCells("A1:{$lastCol2}1");
+        $s2->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+
+        $row = 3;
+        $c = 1;
+        foreach (['No', 'Nama'] as $h) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $h);
+        }
+        foreach ($katCols as $kCol) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $kCol);
+        }
+        $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, 'Jumlah');
+        $s2->setCellValue(Coordinate::stringFromColumnIndex($c) . $row, 'Rank');
+        $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($headerStyle);
+        $row++;
+
+        foreach ($data['rekapTalent'] as $i => $rt) {
+            $c = 1;
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $i + 1);
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $rt['nama']);
+            foreach ($katCols as $kCol) {
+                $cnt = (int) ($rt['kat_counts'][$kCol] ?? 0);
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $cnt > 0 ? $cnt : null);
+            }
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, (int) $rt['jumlah']);
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c) . $row, $rt['rank']);
+            $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($cellBorder);
+            $row++;
+        }
+
+        if ($data['rekapTalent']->isNotEmpty()) {
+            $s2->setCellValue("A{$row}", 'TOTAL');
+            $s2->mergeCells("A{$row}:B{$row}");
+            $c = 3;
+            foreach ($katCols as $kCol) {
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, (int) $data['rekapTalent']->sum(fn ($r) => $r['kat_counts'][$kCol] ?? 0));
+            }
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c) . $row, (int) $data['rekapTalent']->sum('jumlah'));
+            $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($totalStyle);
+        }
+        for ($ci = 1; $ci <= $totalCols2; $ci++) {
+            $s2->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, "Laporan_Video_{$data['bulan']}_{$namaSlug}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function buildMobileKontenData(Request $request): array
+    {
+        $karyawan = $this->currentKaryawan();
+        $bulan = (string) $request->query('bulan', now()->format('Y-m'));
+        if (!preg_match('/^\d{4}-\d{2}$/', $bulan)) {
+            $bulan = now()->format('Y-m');
+        }
+
+        $records = KontenGaRecord::with('karyawan')
+            ->where('periode_bulan', $bulan)
+            ->whereIn('jenis', ['konten', 'bonus_fyp', 'bonus_likes'])
+            ->where(function ($q) use ($karyawan) {
+                $q->where('created_by', Auth::id());
+                if ($karyawan) {
+                    $q->orWhere('karyawan_id', $karyawan->id);
+                }
+            })
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get();
+
+        // Kelompokkan berdasarkan tanggal + judul ternormalisasi + platform agar 1 video multi-talent tampil sebagai 1 kartu
+        $videoGroups = $records->groupBy(function ($r) {
+            $raw = trim((string) ($r->judul_atau_link ?? ''));
+            $normalized = trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $raw));
+            return ($r->tanggal?->format('Y-m-d') ?? '') . '|' . strtolower($normalized) . '|' . strtolower((string) ($r->platform ?? ''));
+        })->map(function ($rows) {
+            $first = $rows->first();
+            $judulRaw = trim((string) ($first->judul_atau_link ?? 'Konten Video'));
+            $normalized = trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $judulRaw));
+            $kategori = 'Lainnya';
+            $judulClean = $normalized;
+            if (preg_match('/^\[([^\]]+)\]\s*(.*)$/s', $normalized, $m)) {
+                $kategori = trim($m[1]);
+                $judulClean = trim($m[2]);
+            }
+            $namaTas = '';
+            $judulOnly = $judulClean;
+            if (str_contains($judulClean, ' · Tas: ')) {
+                [$judulOnly, $namaTas] = array_pad(explode(' · Tas: ', $judulClean, 2), 2, '');
+            }
+            $canManage = $rows->contains(fn ($r) => (int) $r->created_by === (int) Auth::id());
+
+            return [
+                'id' => $first->id,
+                'ids' => $rows->pluck('id')->values(),
+                'tanggal' => $first->tanggal,
+                'tanggal_iso' => $first->tanggal?->format('Y-m-d'),
+                'kategori' => $kategori,
+                'judul' => $judulClean,
+                'judul_only' => trim($judulOnly),
+                'nama_tas' => trim($namaTas),
+                'platform' => $first->platform ?: 'tiktok',
+                'link' => $rows->pluck('link_konten')->filter()->first(),
+                'views' => (int) $rows->max('views'),
+                'likes' => (int) $rows->max('likes'),
+                'talent_ids' => $rows->pluck('karyawan_id')->map(fn ($id) => (int) $id)->unique()->values(),
+                'talents' => $rows->map(fn ($r) => $r->karyawan?->nama_lengkap)->filter()->unique()->values(),
+                'can_manage' => $canManage,
+            ];
+        })->values();
+
+        $karyawanList = Karyawan::where('is_aktif', true)->orderBy('nama_lengkap')->get(['id', 'nama_lengkap', 'kategori_kerja']);
+        $kontenKategoriRates = HostLiveReportController::ensureDefaultKontenCategories();
+
+        $rekapKategoriCols = $kontenKategoriRates
+            ->where('is_aktif', true)
+            ->pluck('nama_aturan')
+            ->merge($videoGroups->pluck('kategori')->filter())
+            ->unique(fn ($n) => strtolower(trim((string) $n)))
+            ->values();
+
+        $talentNames = $karyawanList->keyBy('id');
+        $talentIdsInVideos = $videoGroups->flatMap(fn ($v) => $v['talent_ids'])->unique()->values();
+        $rekapRaw = $talentIdsInVideos->map(function ($tid) use ($videoGroups, $talentNames, $rekapKategoriCols) {
+            $tid = (int) $tid;
+            $karVideos = $videoGroups->filter(fn ($v) => $v['talent_ids']->contains($tid));
+            $katCounts = [];
+            foreach ($rekapKategoriCols as $kCol) {
+                $katCounts[$kCol] = $karVideos->filter(fn ($v) => strcasecmp((string) $v['kategori'], (string) $kCol) === 0)->count();
+            }
+            return [
+                'id' => $tid,
+                'nama' => $talentNames->get($tid)?->nama_lengkap ?? 'Talent #' . $tid,
+                'kat_counts' => $katCounts,
+                'jumlah' => $karVideos->count(),
+            ];
+        })->sort(function ($a, $b) {
+            if ($a['jumlah'] !== $b['jumlah']) {
+                return $b['jumlah'] <=> $a['jumlah'];
+            }
+            return strcmp(strtolower($a['nama']), strtolower($b['nama']));
+        })->values();
+
+        $denseRank = 0;
+        $prevJml = null;
+        $rekapTalent = $rekapRaw->map(function ($row) use (&$denseRank, &$prevJml) {
+            if ($row['jumlah'] > 0) {
+                if ($prevJml === null || $row['jumlah'] < $prevJml) {
+                    $denseRank++;
+                    $prevJml = $row['jumlah'];
+                }
+                $row['rank'] = $denseRank;
+            } else {
+                $row['rank'] = null;
+            }
+            return $row;
+        });
+
+        return compact('karyawan', 'bulan', 'videoGroups', 'karyawanList', 'kontenKategoriRates', 'rekapKategoriCols', 'rekapTalent');
+    }
+
+    public function storeKonten(Request $request)
+    {
+        $karyawan = $this->currentKaryawan();
+        if (!$karyawan) {
+            return back()->with('error', 'Akun belum terhubung ke data karyawan.');
+        }
+
+        $validated = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'kategori_plan' => ['required', 'string', 'max:50'],
+            'judul' => ['required', 'string', 'min:3', 'max:180'],
+            'nama_tas' => ['nullable', 'string', 'max:80'],
+            'platform' => ['nullable', 'string', 'max:30'],
+            'link_konten' => ['nullable', 'url', 'max:500'],
+            'views' => ['nullable', 'integer', 'min:0'],
+            'likes' => ['nullable', 'integer', 'min:0'],
+            'karyawan_ids' => ['nullable', 'array'],
+            'karyawan_ids.*' => ['integer', 'exists:karyawan,id'],
+        ], [
+            'tanggal.required' => 'Tanggal konten wajib diisi.',
+            'judul.required' => 'Judul konten wajib diisi.',
+            'judul.min' => 'Judul konten minimal 3 karakter.',
+            'link_konten.url' => 'Format link konten harus berupa URL valid (https://...).',
+        ]);
+
+        $judulFormatted = "[{$validated['kategori_plan']}] " . trim($validated['judul']);
+        if (!empty(trim((string) ($validated['nama_tas'] ?? '')))) {
+            $judulFormatted .= ' · Tas: ' . trim($validated['nama_tas']);
+        }
+
+        $ids = collect($validated['karyawan_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->values();
+        if ($ids->isEmpty()) {
+            $ids->push($karyawan->id);
+        }
+
+        $request->merge([
+            'jenis' => 'konten',
+            'jumlah' => 1,
+            'judul_atau_link' => mb_substr($judulFormatted, 0, 250),
+            'karyawan_ids' => $ids->all(),
+            'views' => (int) ($validated['views'] ?? 0),
+            'likes' => (int) ($validated['likes'] ?? 0),
+        ]);
+
+        return app(HostLiveReportController::class)->storeKontenGa($request);
+    }
+
+    public function updateKonten(Request $request, KontenGaRecord $record)
+    {
+        if ((int) $record->created_by !== (int) Auth::id()) {
+            return back()->with('error', 'Anda tidak memiliki akses untuk mengubah laporan ini.');
+        }
+
+        $karyawan = $this->currentKaryawan();
+        if (!$karyawan) {
+            return back()->with('error', 'Akun belum terhubung ke data karyawan.');
+        }
+
+        $validated = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'kategori_plan' => ['required', 'string', 'max:50'],
+            'judul' => ['required', 'string', 'min:3', 'max:180'],
+            'nama_tas' => ['nullable', 'string', 'max:80'],
+            'platform' => ['nullable', 'string', 'max:30'],
+            'link_konten' => ['nullable', 'url', 'max:500'],
+            'views' => ['nullable', 'integer', 'min:0'],
+            'likes' => ['nullable', 'integer', 'min:0'],
+            'karyawan_ids' => ['nullable', 'array'],
+            'karyawan_ids.*' => ['integer', 'exists:karyawan,id'],
+        ], [
+            'tanggal.required' => 'Tanggal konten wajib diisi.',
+            'judul.required' => 'Judul konten wajib diisi.',
+            'judul.min' => 'Judul konten minimal 3 karakter.',
+            'link_konten.url' => 'Format link konten harus berupa URL valid (https://...).',
+        ]);
+
+        $this->deleteVideoGroup($record);
+
+        $judulFormatted = "[{$validated['kategori_plan']}] " . trim($validated['judul']);
+        if (!empty(trim((string) ($validated['nama_tas'] ?? '')))) {
+            $judulFormatted .= ' · Tas: ' . trim($validated['nama_tas']);
+        }
+
+        $ids = collect($validated['karyawan_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->values();
+        if ($ids->isEmpty()) {
+            $ids->push($karyawan->id);
+        }
+
+        $request->merge([
+            'jenis' => 'konten',
+            'jumlah' => 1,
+            'judul_atau_link' => mb_substr($judulFormatted, 0, 250),
+            'karyawan_ids' => $ids->all(),
+            'views' => (int) ($validated['views'] ?? 0),
+            'likes' => (int) ($validated['likes'] ?? 0),
+        ]);
+
+        app(HostLiveReportController::class)->storeKontenGa($request);
+
+        return redirect()->route('mobile.konten', ['bulan' => Carbon::parse($validated['tanggal'])->format('Y-m')])
+            ->with('success', 'Laporan video berhasil diperbarui.');
+    }
+
+    public function destroyKonten(KontenGaRecord $record)
+    {
+        if ((int) $record->created_by !== (int) Auth::id()) {
+            return back()->with('error', 'Anda tidak memiliki akses untuk menghapus laporan ini.');
+        }
+
+        $this->deleteVideoGroup($record);
+
+        return back()->with('success', 'Laporan video berhasil dihapus.');
+    }
+
+    private function deleteVideoGroup(KontenGaRecord $record): void
+    {
+        $raw = trim((string) ($record->judul_atau_link ?? ''));
+        $normalized = strtolower(trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $raw)));
+        $tgl = $record->tanggal?->format('Y-m-d');
+        $plat = strtolower((string) ($record->platform ?? ''));
+
+        $candidates = KontenGaRecord::where('created_by', Auth::id())
+            ->whereIn('jenis', ['konten', 'bonus_fyp', 'bonus_likes'])
+            ->when($tgl, fn ($q) => $q->whereDate('tanggal', $tgl))
+            ->get();
+
+        $idsToDelete = $candidates->filter(function ($r) use ($normalized, $plat) {
+            $rNorm = strtolower(trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', trim((string) ($r->judul_atau_link ?? '')))));
+            $rPlat = strtolower((string) ($r->platform ?? ''));
+            return $rNorm === $normalized && $rPlat === $plat;
+        })->pluck('id')->all();
+
+        if (!empty($idsToDelete)) {
+            KontenGaRecord::whereIn('id', $idsToDelete)->delete();
+        } else {
+            $record->delete();
+        }
     }
 
     public function poin(Request $request)

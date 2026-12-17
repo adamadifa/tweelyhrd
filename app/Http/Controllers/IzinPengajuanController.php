@@ -119,11 +119,7 @@ class IzinPengajuanController extends Controller
         $period = CarbonPeriod::create($data['tanggal_mulai'], $data['tanggal_selesai']);
         foreach ($period as $tgl) {
             foreach ($laranganList as $rule) {
-                $match = ($rule->tipe_aturan === 'hari_mingguan' && (int) $tgl->dayOfWeekIso === (int) $rule->hari_ke)
-                    || ($rule->tipe_aturan === 'tanggal_kembar' && $tgl->day === $tgl->month)
-                    || ($rule->tipe_aturan === 'tanggal_khusus' && $rule->tanggal_khusus && $tgl->isSameDay($rule->tanggal_khusus));
-
-                if ($match) {
+                if ($rule->matchesDate($tgl) && $rule->appliesToKaryawan($karyawan)) {
                     $isHariLarangan = true;
                     $warnings[] = "Tanggal {$tgl->format('d/m/Y')} termasuk {$rule->nama_aturan} ({$rule->berlaku_untuk})";
                 }

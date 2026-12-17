@@ -41,6 +41,11 @@
                         </button>
                     </form>
                 @endif
+                <button type="button" data-bs-toggle="modal" data-bs-target="#modalImportKaryawan"
+                        class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition cursor-pointer">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Import Excel</span>
+                </button>
                 <button type="button" id="btnCreateKaryawan"
                         class="inline-flex items-center gap-1.5 h-[34px] px-4 text-white font-bold rounded-lg text-xs shadow-xs transition active:scale-95 cursor-pointer hover:opacity-90"
                         style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
@@ -366,6 +371,60 @@
             </div>
             <div class="modal-body p-5 bg-white" id="loadmodalV2Karyawan">
                 <div class="py-10 text-center text-xs text-slate-400">Memuat formulir...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL KARYAWAN -->
+<div class="modal fade" id="modalImportKaryawan" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
+            <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-emerald-600 text-white">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Import Data Karyawan (Excel)</h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Upload file .xlsx, .xls, atau .csv sesuai template</p>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="modal-body p-5 bg-white space-y-4">
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between gap-3">
+                    <div class="text-xs text-slate-600">
+                        <div class="font-bold text-slate-800">1. Unduh Template Excel</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Berisi contoh kolom &amp; sheet Referensi (Divisi, Jabatan, Cabang, Kategori).</div>
+                    </div>
+                    <a href="{{ route('karyawan.import-template') }}"
+                       class="shrink-0 h-[34px] px-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Template</span>
+                    </a>
+                </div>
+
+                <form action="{{ route('karyawan.import') }}" method="POST" enctype="multipart/form-data" class="space-y-3.5">
+                    @csrf
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1.5">2. Pilih File Excel / CSV <span class="text-rose-500">*</span></label>
+                        <input type="file" name="file" accept=".xlsx,.xls,.csv" required
+                               class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100 border border-slate-200 rounded-lg cursor-pointer bg-white">
+                        <p class="text-[10.5px] text-slate-400 mt-1.5 mb-0">
+                            Jika <strong>NIK</strong> sudah terdaftar, data karyawan tersebut otomatis diperbarui.
+                        </p>
+                    </div>
+                    <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                        <button type="button" class="h-[34px] px-4 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold cursor-pointer" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="h-[34px] px-4 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer" style="background-color: {{ $themeColor1 }};">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Import Data</span>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

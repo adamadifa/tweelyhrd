@@ -216,7 +216,7 @@ class LaporanController extends Controller
             ->orderBy('nama_lengkap')
             ->get();
 
-        $sessions = HostLiveSession::with(['karyawan', 'shift', 'report'])
+        $sessions = HostLiveSession::with(['karyawan', 'shift', 'report', 'schedule.karyawan'])
             ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
             ->when($platform, fn ($qr) => $qr->where('platform', $platform))
             ->when($karyawanId, fn ($qr) => $qr->where('karyawan_id', $karyawanId))
@@ -249,6 +249,8 @@ class LaporanController extends Controller
             $penuh = $sesiRows->where('status_selesai', 'penuh')->count();
             $pulangCepatSakit = $sesiRows->where('status_selesai', 'pulang_cepat_sakit')->count();
             $pulangCepatLain = $sesiRows->where('status_selesai', 'pulang_cepat_lain')->count();
+            $backupSesi = $sesiRows->filter(fn ($s) => $s->schedule && (int) $s->schedule->karyawan_id !== (int) $host->id)->count();
+            $dibackup = $schedRows->where('backup_tipe', '!=', 'none')->count();
             $kosong = $schedRows->where('status', 'kosong')->count();
             $denom = $hadir + $kosong;
             $rasio = $denom > 0 ? round(($hadir / $denom) * 100, 1) : 100.0;
@@ -257,6 +259,8 @@ class LaporanController extends Controller
                 'karyawan' => $host,
                 'dijadwalkan' => $schedRows->count(),
                 'hadir' => $hadir,
+                'backup_sesi' => $backupSesi,
+                'dibackup' => $dibackup,
                 'penuh' => $penuh,
                 'pulang_cepat_sakit' => $pulangCepatSakit,
                 'pulang_cepat_lain' => $pulangCepatLain,

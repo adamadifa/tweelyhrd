@@ -43,8 +43,8 @@
     <!-- Top Header -->
     <header class="w-full max-w-7xl mx-auto px-6 py-6 sm:py-8 flex items-center justify-between relative z-10">
         <div class="flex items-center gap-4">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <i class="ti ti-flower text-2xl sm:text-3xl text-white"></i>
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}" alt="Logo" class="w-10 h-10 sm:w-12 sm:h-12 object-contain">
             </div>
             <div>
                 <span class="font-extrabold text-xl sm:text-2xl tracking-tight text-white block leading-tight">Tweely HRD</span>

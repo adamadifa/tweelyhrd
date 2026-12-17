@@ -15,10 +15,229 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class HostLiveReportController extends Controller
 {
     public function kontenIndex(Request $request)
+    {
+        return view('operasional.konten.index', $this->buildKontenData($request));
+    }
+
+    public function cetakKonten(Request $request)
+    {
+        return view('operasional.konten.cetak', $this->buildKontenData($request));
+    }
+
+    public function exportKontenExcel(Request $request)
+    {
+        $data = $this->buildKontenData($request);
+        $spreadsheet = new Spreadsheet();
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'C2185B']],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $subHeaderStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E293B'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $groupStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '880E4F'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FCE7F3']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $cellBorder = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ];
+
+        // SHEET 1: LAPORAN KONTEN (GROUPED BY KATEGORI)
+        $s1 = $spreadsheet->getActiveSheet();
+        $s1->setTitle('Laporan Konten');
+        $s1->setCellValue('A1', 'LAPORAN PRODUKSI KONTEN (' . $data['periodeLabel'] . ')');
+        $s1->mergeCells('A1:G1');
+        $s1->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+
+        $row = 3;
+        $s1Headers = ['No', 'Tanggal', 'Judul Konten', 'Tas / Varian', 'Views', 'Likes', 'Talent'];
+        foreach ($s1Headers as $ci => $h) {
+            $s1->setCellValue(Coordinate::stringFromColumnIndex($ci + 1) . $row, $h);
+        }
+        $s1->getStyle("A{$row}:G{$row}")->applyFromArray($headerStyle);
+        $row++;
+
+        $videoByKat = $data['videoReports']->groupBy(fn ($v) => strtoupper($v['kategori'] ?: 'UMUM'));
+        foreach ($videoByKat as $katName => $katItems) {
+            $s1->setCellValue("A{$row}", $katName . ' (' . $katItems->count() . ' video)');
+            $s1->mergeCells("A{$row}:G{$row}");
+            $s1->getStyle("A{$row}:G{$row}")->applyFromArray($groupStyle);
+            $row++;
+
+            foreach ($katItems as $idx => $vr) {
+                $s1->setCellValue("A{$row}", $idx + 1);
+                $s1->setCellValue("B{$row}", $vr['tanggal']?->format('d/m/Y') ?? '-');
+                $s1->setCellValue("C{$row}", $vr['judul']);
+                $s1->setCellValue("D{$row}", ($vr['nama_tas'] ?? '') !== '' ? $vr['nama_tas'] : '-');
+                $s1->setCellValue("E{$row}", (int) $vr['views']);
+                $s1->setCellValue("F{$row}", (int) $vr['likes']);
+                $s1->setCellValue("G{$row}", $vr['talents']->pluck('nama')->implode(', ') ?: '-');
+                $s1->getStyle("A{$row}:G{$row}")->applyFromArray($cellBorder);
+                $s1->getStyle("E{$row}:F{$row}")->getNumberFormat()->setFormatCode('#,##0');
+                $row++;
+            }
+        }
+        foreach (range('A', 'G') as $col) {
+            $s1->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        // SHEET 2: REKAP TALENT
+        $s2 = $spreadsheet->createSheet();
+        $s2->setTitle('Rekap Talent');
+        $katCols = $data['rekapKategoriCols'];
+        $fypCols = $data['rekapFypCols'];
+        $totalCols2 = 4 + $katCols->count() + ($fypCols->count() * 2) + 1;
+        $lastCol2 = Coordinate::stringFromColumnIndex($totalCols2);
+
+        $s2->setCellValue('A1', 'REKAP TALENT KONTEN (' . $data['periodeLabel'] . ')');
+        $s2->mergeCells("A1:{$lastCol2}1");
+        $s2->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+
+        $row = 3;
+        $colIdx = 1;
+        foreach (['No', 'Nama'] as $h) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx++) . $row, $h);
+        }
+        foreach ($katCols as $kCol) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx++) . $row, $kCol);
+        }
+        foreach (['Jumlah', 'Rank'] as $h) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx++) . $row, $h);
+        }
+        foreach ($fypCols as $fc) {
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx++) . $row, 'FYP ' . $fc['label']);
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx++) . $row, 'TOT ' . $fc['label']);
+        }
+        $s2->setCellValue(Coordinate::stringFromColumnIndex($colIdx) . $row, 'GR TOTAL');
+        $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($headerStyle);
+        $row++;
+
+        foreach ($data['rekapTalent'] as $i => $rt) {
+            $c = 1;
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $i + 1);
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $rt['nama']);
+            foreach ($katCols as $kCol) {
+                $cnt = (int) ($rt['kat_counts'][$kCol] ?? 0);
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $cnt > 0 ? $cnt : null);
+            }
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $rt['jumlah'] > 0 ? (int) $rt['jumlah'] : null);
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $rt['rank']);
+            foreach ($fypCols as $fc) {
+                $fs = $rt['fyp_stats'][$fc['id']] ?? ['count' => 0, 'tot' => 0];
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, $fs['count'] > 0 ? (int) $fs['count'] : null);
+                $totCol = Coordinate::stringFromColumnIndex($c++);
+                $s2->setCellValue($totCol . $row, $fs['tot'] > 0 ? (int) $fs['tot'] : null);
+                $s2->getStyle($totCol . $row)->getNumberFormat()->setFormatCode('#,##0');
+            }
+            $s2->setCellValue($lastCol2 . $row, $rt['gr_total'] > 0 ? (int) $rt['gr_total'] : null);
+            $s2->getStyle($lastCol2 . $row)->getNumberFormat()->setFormatCode('#,##0');
+            $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($cellBorder);
+            $row++;
+        }
+
+        if ($data['rekapTalent']->isNotEmpty()) {
+            $c = 1;
+            $s2->setCellValue("A{$row}", 'TOTAL');
+            $s2->mergeCells("A{$row}:B{$row}");
+            $c = 3;
+            foreach ($katCols as $kCol) {
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, (int) $data['rekapTalent']->sum(fn ($r) => $r['kat_counts'][$kCol] ?? 0));
+            }
+            $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, (int) $data['rekapTalent']->sum('jumlah'));
+            $c++;
+            foreach ($fypCols as $fc) {
+                $s2->setCellValue(Coordinate::stringFromColumnIndex($c++) . $row, (int) $data['rekapTalent']->sum(fn ($r) => $r['fyp_stats'][$fc['id']]['count'] ?? 0));
+                $totCol = Coordinate::stringFromColumnIndex($c++);
+                $s2->setCellValue($totCol . $row, (int) $data['rekapTalent']->sum(fn ($r) => $r['fyp_stats'][$fc['id']]['tot'] ?? 0));
+                $s2->getStyle($totCol . $row)->getNumberFormat()->setFormatCode('#,##0');
+            }
+            $s2->setCellValue($lastCol2 . $row, (int) $data['rekapTalent']->sum('gr_total'));
+            $s2->getStyle($lastCol2 . $row)->getNumberFormat()->setFormatCode('#,##0');
+            $s2->getStyle("A{$row}:{$lastCol2}{$row}")->applyFromArray($subHeaderStyle);
+        }
+        for ($ci = 1; $ci <= $totalCols2; $ci++) {
+            $s2->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        // SHEET 3: RINCIAN BONUS (GROUPED BY KARYAWAN)
+        $s3 = $spreadsheet->createSheet();
+        $s3->setTitle('Rincian Bonus');
+        $s3->setCellValue('A1', 'RINCIAN BONUS KONTEN, FYP, LIKES & TIP GA (' . $data['periodeLabel'] . ')');
+        $s3->mergeCells('A1:G1');
+        $s3->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+
+        $row = 3;
+        foreach (['Tanggal', 'Karyawan', 'Konten / Keterangan', 'Jenis Bonus', 'Qty', 'Views / Likes', 'Nominal (Rp)'] as $ci => $h) {
+            $s3->setCellValue(Coordinate::stringFromColumnIndex($ci + 1) . $row, $h);
+        }
+        $s3->getStyle("A{$row}:G{$row}")->applyFromArray($headerStyle);
+        $row++;
+
+        $groupedBonus = $data['kontenRecords']
+            ->groupBy('karyawan_id')
+            ->sortBy(fn ($g) => strtolower($g->first()?->karyawan?->nama_lengkap ?? ''));
+        foreach ($groupedBonus as $grp) {
+            $kar = $grp->first()?->karyawan;
+            $subTotal = (int) $grp->where('status', 'disetujui')->sum('total_nominal');
+            $s3->setCellValue("A{$row}", ($kar->nama_lengkap ?? '-') . ' (' . $grp->count() . ' item)');
+            $s3->mergeCells("A{$row}:F{$row}");
+            $s3->setCellValue("G{$row}", $subTotal);
+            $s3->getStyle("G{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            $s3->getStyle("A{$row}:G{$row}")->applyFromArray($groupStyle);
+            $row++;
+
+            foreach ($grp as $kr) {
+                $perf = trim(($kr->views > 0 ? number_format($kr->views) . ' views' : '') . (($kr->likes ?? 0) > 0 ? ' · ' . number_format($kr->likes) . ' likes' : ''), ' ·');
+                $s3->setCellValue("A{$row}", $kr->tanggal?->format('d/m/Y') ?? '-');
+                $s3->setCellValue("B{$row}", $kar->nama_lengkap ?? '-');
+                $s3->setCellValue("C{$row}", $kr->judul_atau_link ?: '-');
+                $s3->setCellValue("D{$row}", strtoupper(str_replace('_', ' ', $kr->jenis)));
+                $s3->setCellValue("E{$row}", (int) $kr->jumlah);
+                $s3->setCellValue("F{$row}", $perf !== '' ? $perf : '-');
+                $s3->setCellValue("G{$row}", (int) $kr->total_nominal);
+                $s3->getStyle("G{$row}")->getNumberFormat()->setFormatCode('#,##0');
+                $s3->getStyle("A{$row}:G{$row}")->applyFromArray($cellBorder);
+                $row++;
+            }
+        }
+        $s3->setCellValue("A{$row}", 'GRAND TOTAL BONUS DISETUJUI');
+        $s3->mergeCells("A{$row}:F{$row}");
+        $s3->setCellValue("G{$row}", (int) $data['stats']['total_konten_bonus']);
+        $s3->getStyle("G{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $s3->getStyle("A{$row}:G{$row}")->applyFromArray($subHeaderStyle);
+        foreach (range('A', 'G') as $col) {
+            $s3->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = 'Laporan_Konten_' . $data['tanggalDari'] . '_sd_' . $data['tanggalSampai'] . '.xlsx';
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function buildKontenData(Request $request): array
     {
         $tanggalDari = $request->query('tanggal_dari', now()->startOfMonth()->toDateString());
         $tanggalSampai = $request->query('tanggal_sampai', now()->endOfMonth()->toDateString());
@@ -40,7 +259,9 @@ class HostLiveReportController extends Controller
         $rateKonten = (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000);
         $rateGa = (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000);
         $fypTiers = AturanKompensasi::where('kode', 'like', 'FYP-%')->orderBy('min_views')->get();
+        $ccFypTiers = AturanKompensasi::where('kode', 'like', 'CC-FYP-%')->orderBy('min_views')->get();
         $likeTiers = AturanKompensasi::where('kode', 'like', 'LIKE-%')->orderBy('min_views')->get();
+        $kontenKategoriRates = self::ensureDefaultKontenCategories();
 
         $approved = $kontenRecords->where('status', 'disetujui');
         $stats = [
@@ -51,7 +272,164 @@ class HostLiveReportController extends Controller
             'total_records' => $kontenRecords->count(),
         ];
 
-        return view('operasional.konten.index', compact(
+        $videoReports = $kontenRecords
+            ->whereIn('jenis', ['konten', 'bonus_fyp', 'bonus_likes'])
+            ->groupBy(function ($r) {
+                $raw = trim((string) ($r->judul_atau_link ?? ''));
+                $normalized = trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $raw));
+                return ($r->tanggal?->format('Y-m-d') ?? '') . '|' . strtolower($normalized) . '|' . strtolower((string) ($r->platform ?? ''));
+            })
+            ->map(function ($rows) {
+                $first = $rows->first();
+                $raw = trim((string) ($first->judul_atau_link ?? ''));
+                $normalized = trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $raw));
+                $kategori = 'Umum';
+                $judulClean = $normalized !== '' ? $normalized : 'Konten Video';
+                if (preg_match('/^\[([^\]]+)\]\s*(.*)$/s', $normalized, $m)) {
+                    $kategori = trim($m[1]);
+                    $judulClean = trim($m[2]);
+                }
+                $namaTas = '';
+                $judulOnly = $judulClean;
+                if (str_contains($judulClean, ' · Tas: ')) {
+                    [$judulOnly, $namaTas] = array_pad(explode(' · Tas: ', $judulClean, 2), 2, '');
+                }
+
+                $talents = $rows->map(fn ($r) => $r->karyawan)
+                    ->filter()
+                    ->unique('id')
+                    ->map(fn ($k) => [
+                        'id' => $k->id,
+                        'nama' => $k->nama_lengkap,
+                        'is_cc' => $k->isContentCreator(),
+                        'jabatan' => $k->jabatan?->nama_jabatan ?? ($k->isContentCreator() ? 'Content Creator' : 'Host Live'),
+                    ])
+                    ->values();
+
+                return [
+                    'id' => $first->id,
+                    'tanggal' => $first->tanggal,
+                    'tanggal_iso' => $first->tanggal?->format('Y-m-d'),
+                    'kategori' => $kategori,
+                    'judul' => trim($judulOnly) !== '' ? trim($judulOnly) : $kategori,
+                    'nama_tas' => trim($namaTas),
+                    'platform' => $first->platform ?: null,
+                    'link' => $rows->pluck('link_konten')->filter()->first(),
+                    'views' => (int) $rows->max('views'),
+                    'likes' => (int) $rows->max('likes'),
+                    'jumlah' => (int) $rows->max('jumlah'),
+                    'status' => $first->status,
+                    'talent_ids' => $talents->pluck('id')->values(),
+                    'talents' => $talents,
+                ];
+            })
+            ->values();
+
+        // Data Tab Rekap Talent Konten (per talent: count per kategori, total, dense rank, FYP per tier, grand total)
+        $rekapKategoriCols = $kontenKategoriRates
+            ->where('is_aktif', true)
+            ->pluck('nama_aturan')
+            ->merge($videoReports->pluck('kategori')->filter())
+            ->unique(fn ($n) => strtolower(trim((string) $n)))
+            ->values();
+
+        $rekapFypCols = $fypTiers
+            ->where('is_aktif', true)
+            ->sortBy('min_views')
+            ->values()
+            ->map(function ($t) {
+                $mv = (int) $t->min_views;
+                $short = $mv >= 1000000
+                    ? rtrim(rtrim(number_format($mv / 1000000, 1, '.', ''), '0'), '.') . 'JT'
+                    : number_format($mv / 1000, 0, ',', '') . 'K';
+                return [
+                    'id' => $t->id,
+                    'min_views' => $mv,
+                    'label' => $short,
+                ];
+            });
+
+        $talentPool = collect();
+        foreach ($videoReports as $vr) {
+            foreach ($vr['talents'] as $tl) {
+                if (!$talentPool->has($tl['id'])) {
+                    $talentPool->put($tl['id'], $tl);
+                }
+            }
+        }
+        foreach ($kontenRecords as $kr) {
+            if ($kr->karyawan && !$talentPool->has($kr->karyawan_id)) {
+                $talentPool->put($kr->karyawan_id, [
+                    'id' => $kr->karyawan_id,
+                    'nama' => $kr->karyawan->nama_lengkap,
+                    'is_cc' => $kr->karyawan->isContentCreator(),
+                    'jabatan' => $kr->karyawan->jabatan?->nama_jabatan ?? ($kr->karyawan->isContentCreator() ? 'Content Creator' : 'Host Live'),
+                ]);
+            }
+        }
+
+        $rekapFypColsDesc = $rekapFypCols->sortByDesc('min_views')->values();
+        $rekapTalentRaw = $talentPool->map(function ($tl) use ($videoReports, $kontenRecords, $rekapKategoriCols, $rekapFypCols, $rekapFypColsDesc) {
+            $karId = (int) $tl['id'];
+            $karVideos = $videoReports->filter(fn ($v) => $v['talent_ids']->contains($karId));
+
+            $katCounts = [];
+            foreach ($rekapKategoriCols as $kCol) {
+                $katCounts[$kCol] = $karVideos->filter(fn ($v) => strcasecmp((string) $v['kategori'], (string) $kCol) === 0)->count();
+            }
+            $jumlah = $karVideos->count();
+
+            $fypStats = [];
+            foreach ($rekapFypCols as $fCol) {
+                $fypStats[$fCol['id']] = ['count' => 0, 'tot' => 0];
+            }
+            $karApproved = $kontenRecords->where('karyawan_id', $karId)->where('status', 'disetujui');
+            foreach ($karApproved->where('jenis', 'bonus_fyp') as $fr) {
+                $matchedTier = $rekapFypColsDesc->first(fn ($fc) => (int) $fr->views >= (int) $fc['min_views']) ?? $rekapFypCols->first();
+                if ($matchedTier) {
+                    $fypStats[$matchedTier['id']]['count'] += (int) $fr->jumlah;
+                    $fypStats[$matchedTier['id']]['tot'] += (int) $fr->total_nominal;
+                }
+            }
+
+            $grTotal = (int) $karApproved->sum('total_nominal');
+
+            return [
+                'id' => $karId,
+                'nama' => $tl['nama'],
+                'is_cc' => $tl['is_cc'],
+                'jabatan' => $tl['jabatan'],
+                'kat_counts' => $katCounts,
+                'jumlah' => $jumlah,
+                'fyp_stats' => $fypStats,
+                'gr_total' => $grTotal,
+            ];
+        })->sort(function ($a, $b) {
+            if ($a['jumlah'] !== $b['jumlah']) {
+                return $b['jumlah'] <=> $a['jumlah'];
+            }
+            if ($a['gr_total'] !== $b['gr_total']) {
+                return $b['gr_total'] <=> $a['gr_total'];
+            }
+            return strcmp(strtolower($a['nama']), strtolower($b['nama']));
+        })->values();
+
+        $denseRank = 0;
+        $prevJumlah = null;
+        $rekapTalent = $rekapTalentRaw->map(function ($row) use (&$denseRank, &$prevJumlah) {
+            if ($row['jumlah'] > 0) {
+                if ($prevJumlah === null || $row['jumlah'] < $prevJumlah) {
+                    $denseRank++;
+                    $prevJumlah = $row['jumlah'];
+                }
+                $row['rank'] = $denseRank;
+            } else {
+                $row['rank'] = null;
+            }
+            return $row;
+        });
+
+        return compact(
             'tanggalDari',
             'tanggalSampai',
             'karyawanId',
@@ -61,9 +439,15 @@ class HostLiveReportController extends Controller
             'rateKonten',
             'rateGa',
             'fypTiers',
+            'ccFypTiers',
             'likeTiers',
-            'stats'
-        ));
+            'kontenKategoriRates',
+            'stats',
+            'videoReports',
+            'rekapTalent',
+            'rekapKategoriCols',
+            'rekapFypCols'
+        );
     }
 
     public function index(Request $request)
@@ -110,7 +494,9 @@ class HostLiveReportController extends Controller
         $rateKonten = (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000);
         $rateGa = (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000);
         $fypTiers = AturanKompensasi::where('kode', 'like', 'FYP-%')->orderBy('min_views')->get();
+        $ccFypTiers = AturanKompensasi::where('kode', 'like', 'CC-FYP-%')->orderBy('min_views')->get();
         $likeTiers = AturanKompensasi::where('kode', 'like', 'LIKE-%')->orderBy('min_views')->get();
+        $kontenKategoriRates = self::ensureDefaultKontenCategories();
 
         $approvedReports = HostLiveReport::whereBetween('tanggal', [$tanggalDari, $tanggalSampai])
             ->when($karyawanId !== '', fn ($q) => $q->where('karyawan_id', $karyawanId))
@@ -141,8 +527,14 @@ class HostLiveReportController extends Controller
             'rateKonten',
             'rateGa',
             'fypTiers',
+            'ccFypTiers',
             'likeTiers',
-            'stats'
+            'kontenKategoriRates',
+            'stats',
+            'videoReports',
+            'rekapTalent',
+            'rekapKategoriCols',
+            'rekapFypCols'
         ));
     }
 
@@ -288,8 +680,20 @@ class HostLiveReportController extends Controller
         }
 
         $kompMap = AturanKompensasi::where('is_aktif', true)->get()->keyBy('kode');
+        $judul = $data['judul'] ?? $data['judul_atau_link'] ?? null;
+        $kategoriPlan = trim((string) $request->input('kategori_plan', ''));
+        if ($kategoriPlan === '' && $judul && preg_match('/^\[([^\]]+)\]/', $judul, $mKat)) {
+            $kategoriPlan = trim($mKat[1]);
+        }
+        $katKode = $kategoriPlan !== ''
+            ? 'KONTEN-KAT-' . strtoupper(preg_replace('/[^a-zA-Z0-9]+/', '-', $kategoriPlan))
+            : null;
+        $katNominal = ($katKode && $kompMap->has($katKode))
+            ? (int) $kompMap->get($katKode)->nominal
+            : null;
+
         $defaultNominal = match ($data['jenis']) {
-            'konten' => (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000),
+            'konten' => $katNominal ?? (int) ($kompMap->get('BONUS-KONTEN-HOST')?->nominal ?? 5000),
             'tip_ga' => (int) ($kompMap->get('TIP-GA')?->nominal ?? 25000),
             'bonus_fyp', 'bonus_likes' => 50000,
             default => 0,
@@ -301,7 +705,9 @@ class HostLiveReportController extends Controller
             : $defaultNominal;
 
         $tgl = Carbon::parse($data['tanggal']);
-        $judul = $data['judul'] ?? $data['judul_atau_link'] ?? null;
+        if ($kategoriPlan !== '' && $judul && !str_starts_with($judul, '[')) {
+            $judul = "[{$kategoriPlan}] {$judul}";
+        }
         $link = isset($data['link_konten']) ? rtrim(trim((string) $data['link_konten']), '/') : null;
         $link = $link !== '' ? $link : null;
         $views = (int) ($data['views'] ?? 0);
@@ -310,6 +716,10 @@ class HostLiveReportController extends Controller
         [$fypBonus, $fypLabel] = $data['jenis'] === 'konten'
             ? $this->resolveTierByPrefix($views, $kompMap, 'FYP-')
             : [0, null];
+        $hasCcFypTiers = $kompMap->contains(fn ($k) => str_starts_with((string) $k->kode, 'CC-FYP-') && (int) $k->min_views > 0);
+        [$ccFypBonus, $ccFypLabel] = $data['jenis'] === 'konten' && $hasCcFypTiers
+            ? $this->resolveTierByPrefix($views, $kompMap, 'CC-FYP-')
+            : [$fypBonus, $fypLabel];
         [$likeBonus, $likeLabel] = $data['jenis'] === 'konten'
             ? $this->resolveTierByPrefix($likes, $kompMap, 'LIKE-')
             : [0, null];
@@ -371,16 +781,18 @@ class HostLiveReportController extends Controller
                 }
             }
 
-            if ($fypBonus > 0) {
+            $effectiveFypBonus = $isCc ? $ccFypBonus : $fypBonus;
+            $effectiveFypLabel = $isCc ? $ccFypLabel : $fypLabel;
+            if ($effectiveFypBonus > 0) {
                 $totalFypNew += $this->createBonusDiffIfEligible(
                     $karId,
                     $tgl,
                     $views,
                     $likes,
-                    $fypBonus * (int) $data['jumlah'],
+                    $effectiveFypBonus * (int) $data['jumlah'],
                     'bonus_fyp',
-                    $fypLabel,
-                    'Bonus FYP',
+                    $effectiveFypLabel,
+                    $isCc ? 'Bonus FYP CC' : 'Bonus FYP',
                     $judul,
                     $link,
                     $data['platform'] ?? null
@@ -472,9 +884,13 @@ class HostLiveReportController extends Controller
             $maxViews = max($latestViews, (int) $group->max('views'));
             $maxLikes = max($latestLikes, (int) $group->max('likes'));
             [$fypBonus, $fypLabel] = $this->resolveTierByPrefix($maxViews, $kompMap, 'FYP-');
+            $hasCcFypTiers = $kompMap->contains(fn ($k) => str_starts_with((string) $k->kode, 'CC-FYP-') && (int) $k->min_views > 0);
+            [$ccFypBonus, $ccFypLabel] = $hasCcFypTiers
+                ? $this->resolveTierByPrefix($maxViews, $kompMap, 'CC-FYP-')
+                : [$fypBonus, $fypLabel];
             [$likeBonus, $likeLabel] = $this->resolveTierByPrefix($maxLikes, $kompMap, 'LIKE-');
 
-            if ($fypBonus <= 0 && $likeBonus <= 0) {
+            if ($fypBonus <= 0 && $ccFypBonus <= 0 && $likeBonus <= 0) {
                 continue;
             }
 
@@ -484,16 +900,20 @@ class HostLiveReportController extends Controller
 
             foreach ($group->pluck('karyawan_id')->unique() as $karId) {
                 $karIdInt = (int) $karId;
-                if ($fypBonus > 0) {
+                $kar = $karMap->get($karIdInt);
+                $isCc = $kar && $kar->isContentCreator();
+                $effectiveFypBonus = $isCc ? $ccFypBonus : $fypBonus;
+                $effectiveFypLabel = $isCc ? $ccFypLabel : $fypLabel;
+                if ($effectiveFypBonus > 0) {
                     $addedFyp = $this->createBonusDiffIfEligible(
                         $karIdInt,
                         $bonusDate,
                         $maxViews,
                         $maxLikes,
-                        $fypBonus,
+                        $effectiveFypBonus,
                         'bonus_fyp',
-                        $fypLabel,
-                        'Bonus FYP',
+                        $effectiveFypLabel,
+                        $isCc ? 'Bonus FYP CC' : 'Bonus FYP',
                         $judul,
                         $link,
                         $platform
@@ -504,8 +924,7 @@ class HostLiveReportController extends Controller
                     }
                 }
 
-                $kar = $karMap->get($karIdInt);
-                if ($kar && $kar->isContentCreator() && $likeBonus > 0) {
+                if ($isCc && $likeBonus > 0) {
                     $addedLikes = $this->createBonusDiffIfEligible(
                         $karIdInt,
                         $bonusDate,
@@ -544,11 +963,82 @@ class HostLiveReportController extends Controller
         return $this->redirectToKontenTab('Pengaturan tier minimal views & bonus FYP berhasil disimpan.');
     }
 
+    public function saveCcFypTiers(Request $request)
+    {
+        $this->saveTiersByPrefix($request, 'CC-FYP-', 'views', 'per konten (CC)');
+
+        return $this->redirectToKontenTab('Pengaturan tier minimal views & bonus FYP khusus Content Creator berhasil disimpan.');
+    }
+
     public function saveLikeTiers(Request $request)
     {
         $this->saveTiersByPrefix($request, 'LIKE-', 'likes', 'per konten (CC)');
 
         return $this->redirectToKontenTab('Pengaturan tier minimal likes & bonus Content Creator berhasil disimpan.');
+    }
+
+    public function saveKontenKategoriRates(Request $request)
+    {
+        $ratesInput = (array) $request->input('rates', []);
+        foreach ($ratesInput as $id => $row) {
+            $rule = AturanKompensasi::where('kode', 'like', 'KONTEN-KAT-%')->find($id);
+            if (!$rule) {
+                continue;
+            }
+            $nominalClean = (int) preg_replace('/[^0-9]/', '', (string) ($row['nominal'] ?? 0));
+            $nama = trim((string) ($row['nama_aturan'] ?? $rule->nama_aturan));
+            $rule->update([
+                'nama_aturan' => $nama !== '' ? $nama : $rule->nama_aturan,
+                'nominal' => max(0, $nominalClean),
+                'is_aktif' => !empty($row['is_aktif']),
+            ]);
+        }
+
+        $newNama = trim((string) $request->input('new_nama_aturan', ''));
+        $newNominal = (int) preg_replace('/[^0-9]/', '', (string) $request->input('new_nominal', ''));
+        if ($newNama !== '') {
+            $kode = 'KONTEN-KAT-' . strtoupper(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $newNama), '-'));
+            AturanKompensasi::updateOrCreate(
+                ['kode' => $kode],
+                [
+                    'nama_aturan' => $newNama,
+                    'nominal' => max(0, $newNominal),
+                    'min_views' => 0,
+                    'satuan' => 'per konten (talent)',
+                    'is_aktif' => true,
+                    'keterangan' => 'Tarif bonus talent per video untuk kategori ' . $newNama,
+                ]
+            );
+        }
+
+        return $this->redirectToKontenTab('Pengaturan tarif bonus per jenis konten berhasil disimpan.');
+    }
+
+    public static function ensureDefaultKontenCategories()
+    {
+        $defaults = [
+            'KONTEN-KAT-LAUNCHING' => 'Launching',
+            'KONTEN-KAT-HARDSELLING' => 'Hardselling',
+            'KONTEN-KAT-SOFTSELLING' => 'Softselling',
+            'KONTEN-KAT-TWEELYNODONG' => 'Tweelynodong',
+            'KONTEN-KAT-BAZAR' => 'Bazar',
+        ];
+        $baseRate = (int) (AturanKompensasi::where('kode', 'BONUS-KONTEN-HOST')->value('nominal') ?? 5000);
+        foreach ($defaults as $kode => $nama) {
+            AturanKompensasi::firstOrCreate(
+                ['kode' => $kode],
+                [
+                    'nama_aturan' => $nama,
+                    'nominal' => $baseRate,
+                    'min_views' => 0,
+                    'satuan' => 'per konten (talent)',
+                    'is_aktif' => true,
+                    'keterangan' => 'Tarif bonus talent per video untuk kategori ' . $nama,
+                ]
+            );
+        }
+
+        return AturanKompensasi::where('kode', 'like', 'KONTEN-KAT-%')->orderBy('id')->get();
     }
 
     private function saveTiersByPrefix(Request $request, string $prefix, string $metricLabel, string $satuan): void
@@ -653,6 +1143,74 @@ class HostLiveReportController extends Controller
         return $diff;
     }
 
+    public function updateVideoReport(Request $request, KontenGaRecord $record)
+    {
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'kategori_plan' => ['nullable', 'string', 'max:50'],
+            'judul' => ['required', 'string', 'max:180'],
+            'nama_tas' => ['nullable', 'string', 'max:80'],
+            'platform' => ['nullable', 'string', 'max:30'],
+            'link_konten' => ['nullable', 'url', 'max:500'],
+            'views' => ['nullable', 'integer', 'min:0'],
+            'likes' => ['nullable', 'integer', 'min:0'],
+            'karyawan_ids' => ['required', 'array', 'min:1'],
+            'karyawan_ids.*' => ['integer', 'exists:karyawan,id'],
+        ]);
+
+        $this->deleteVideoGroupAdmin($record);
+
+        $judulFormatted = trim($data['judul']);
+        if (!empty(trim((string) ($data['nama_tas'] ?? '')))) {
+            $judulFormatted .= ' · Tas: ' . trim($data['nama_tas']);
+        }
+
+        $request->merge([
+            'jenis' => 'konten',
+            'jumlah' => 1,
+            'judul' => $judulFormatted,
+            'kategori_plan' => $data['kategori_plan'] ?? '',
+            'views' => (int) ($data['views'] ?? 0),
+            'likes' => (int) ($data['likes'] ?? 0),
+        ]);
+
+        $this->storeKontenGa($request);
+
+        return $this->redirectToKontenTab('Laporan video & rincian bonus terkait berhasil diperbarui.', ['tab' => 'laporan']);
+    }
+
+    public function destroyVideoReport(KontenGaRecord $record)
+    {
+        $deleted = $this->deleteVideoGroupAdmin($record);
+
+        return $this->redirectToKontenTab("Laporan video berhasil dihapus ({$deleted} catatan terkait ikut dibersihkan).", ['tab' => 'laporan']);
+    }
+
+    private function deleteVideoGroupAdmin(KontenGaRecord $record): int
+    {
+        $raw = trim((string) ($record->judul_atau_link ?? ''));
+        $normalized = strtolower(trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', $raw)));
+        $tgl = $record->tanggal?->format('Y-m-d');
+        $plat = strtolower((string) ($record->platform ?? ''));
+
+        $candidates = KontenGaRecord::whereIn('jenis', ['konten', 'bonus_fyp', 'bonus_likes'])
+            ->when($tgl, fn ($q) => $q->whereDate('tanggal', $tgl))
+            ->get();
+
+        $idsToDelete = $candidates->filter(function ($r) use ($normalized, $plat) {
+            $rNorm = strtolower(trim((string) preg_replace('/^\[Bonus[^\]]*\]\s*/i', '', trim((string) ($r->judul_atau_link ?? '')))));
+            $rPlat = strtolower((string) ($r->platform ?? ''));
+            return $rNorm === $normalized && $rPlat === $plat;
+        })->pluck('id')->all();
+
+        if (!empty($idsToDelete)) {
+            return KontenGaRecord::whereIn('id', $idsToDelete)->delete();
+        }
+
+        $record->delete();
+        return 1;
+    }
+
     public function updateKontenGa(Request $request, KontenGaRecord $record)
     {
         Money::cleanRequest($request, ['nominal_satuan']);
@@ -697,13 +1255,13 @@ class HostLiveReportController extends Controller
             'status' => $data['status'],
         ]);
 
-        return $this->redirectToKontenTab('Data konten/FYP/GA berhasil diperbarui.');
+        return $this->redirectToKontenTab('Data konten/FYP/GA berhasil diperbarui.', ['tab' => 'bonus']);
     }
 
     public function destroyKontenGa(KontenGaRecord $record)
     {
         $record->delete();
-        return $this->redirectToKontenTab('Data konten/GA dihapus.');
+        return $this->redirectToKontenTab('Data konten/GA dihapus.', ['tab' => 'bonus']);
     }
 
     public function bulkDestroyKontenGa(Request $request)
@@ -715,7 +1273,7 @@ class HostLiveReportController extends Controller
 
         $deleted = KontenGaRecord::whereIn('id', $data['ids'])->delete();
 
-        return $this->redirectToKontenTab("{$deleted} data konten/bonus berhasil dihapus.");
+        return $this->redirectToKontenTab("{$deleted} data konten/bonus berhasil dihapus.", ['tab' => 'bonus']);
     }
 
     public function resetKontenGa(Request $request)
@@ -732,7 +1290,7 @@ class HostLiveReportController extends Controller
             ->when(!empty($data['jenis']), fn ($q) => $q->where('jenis', $data['jenis']))
             ->delete();
 
-        return $this->redirectToKontenTab("Reset selesai: {$deleted} data konten/bonus dihapus.");
+        return $this->redirectToKontenTab("Reset selesai: {$deleted} data konten/bonus dihapus.", ['tab' => 'bonus']);
     }
 
     private function redirectToKontenTab(string $message, array $extraQuery = [])
@@ -744,12 +1302,15 @@ class HostLiveReportController extends Controller
         }
         $query = array_merge($query, $extraQuery);
 
+        if (request()->routeIs('mobile.*') || ($prev && str_contains($prev, '/m/konten'))) {
+            return redirect()->route('mobile.konten', $query)->with('success', $message);
+        }
+
         if ($prev && str_contains($prev, '/operasional/host-live/laporan')) {
             $query['tab'] = 'konten';
             return redirect()->route('host-live.laporan.index', $query)->with('success', $message);
         }
 
-        unset($query['tab']);
         return redirect()->route('konten.index', $query)->with('success', $message);
     }
 }

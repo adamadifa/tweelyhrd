@@ -171,25 +171,32 @@
                     @foreach($shifts as $s)
                         @php
                             $sched = $jadwalHariIni->first(fn ($j) => $j->platform === $pf->kode && (int) $j->host_shift_id === (int) $s->id);
+                            $schedAny = ($semuaJadwalHariIni ?? collect())->first(fn ($j) => $j->platform === $pf->kode && (int) $j->host_shift_id === (int) $s->id);
+                            $isBackupSlot = $schedAny && $karyawan && (int) $schedAny->karyawan_id !== (int) $karyawan->id;
                             $sesi = $sesiHariIni->first(fn ($ss) => $ss->platform === $pf->kode && (int) $ss->host_shift_id === (int) $s->id);
+                            $sesiOther = !$sesi ? ($semuaSesiHariIni ?? collect())->first(fn ($ss) => $ss->platform === $pf->kode && (int) $ss->host_shift_id === (int) $s->id && (!$karyawan || (int) $ss->karyawan_id !== (int) $karyawan->id)) : null;
                             $isSedangLive = $sesi && $sesi->jam_checkout === null;
                             $isSelesai = $sesi && $sesi->jam_checkout !== null;
                             $shiftTime = substr($s->jam_mulai, 0, 5) . '–' . substr($s->jam_selesai, 0, 5);
                             $checkinWin = $s->checkinWindowState();
                         @endphp
-                        <div class="rounded-xl border px-3 py-2 shadow-2xs transition-all duration-150 {{ $isSedangLive ? 'border-emerald-300 bg-emerald-50/40' : ($sched ? 'border-pink-300/80 bg-white' : 'border-slate-200/80 bg-white') }}">
+                        <div class="rounded-xl border px-3 py-2 shadow-2xs transition-all duration-150 {{ $isSedangLive ? 'border-emerald-300 bg-emerald-50/40' : ($sched ? 'border-pink-300/80 bg-white' : ($isBackupSlot ? 'border-amber-200/90 bg-white' : 'border-slate-200/80 bg-white')) }}">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <div class="w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 font-black border {{ $isSedangLive ? 'bg-emerald-100 border-emerald-200 text-emerald-700' : ($isSelesai ? 'bg-slate-100 border-slate-200 text-slate-500' : ($sched ? 'border-pink-200' : 'bg-slate-50 border-slate-200/80 text-slate-700')) }}"
+                                    <div class="w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 font-black border {{ $isSedangLive ? 'bg-emerald-100 border-emerald-200 text-emerald-700' : ($isSelesai ? 'bg-slate-100 border-slate-200 text-slate-500' : ($sched ? 'border-pink-200' : ($isBackupSlot ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-50 border-slate-200/80 text-slate-700'))) }}"
                                          @if(!$isSedangLive && !$isSelesai && $sched) style="background-color: {{ $t['primary'] }}14; color: {{ $t['primary'] }};" @endif>
                                         <span class="text-[8px] font-bold uppercase leading-none opacity-65">S{{ $s->shift_ke }}</span>
                                         <span class="text-[10.5px] leading-tight tabular-nums">{{ $s->durasi_jam }}j</span>
                                     </div>
                                     <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="text-xs font-extrabold text-slate-900 truncate">{{ $s->nama_shift ?: ('Shift ' . $s->shift_ke) }}</span>
                                             @if($sched)
-                                                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-pink-100 text-pink-700 whitespace-nowrap shrink-0">Jadwal</span>
+                                                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-pink-100 text-pink-700 whitespace-nowrap shrink-0">Jadwal Saya</span>
+                                            @elseif($isBackupSlot)
+                                                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap shrink-0">
+                                                    Jadwal: {{ \Illuminate\Support\Str::words($schedAny->karyawan->nama_lengkap ?? '-', 2, '') }}
+                                                </span>
                                             @endif
                                             @if($isSedangLive)
                                                 <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
@@ -207,7 +214,12 @@
                                 </div>
 
                                 <div class="shrink-0">
-                                    @if(!$sesi)
+                                    @if(!$sesi && $sesiOther)
+                                        <span class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                            <ion-icon name="person-outline" class="text-xs"></ion-icon>
+                                            <span>{{ \Illuminate\Support\Str::words($sesiOther->karyawan->nama_lengkap ?? 'Terisi', 1, '') }}</span>
+                                        </span>
+                                    @elseif(!$sesi)
                                         @if(!$checkinWin['allowed'])
                                             <button type="button" disabled
                                                     class="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-400 border border-slate-200 text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-not-allowed"
@@ -215,9 +227,17 @@
                                                 <ion-icon name="lock-closed-outline" class="text-xs"></ion-icon>
                                                 <span>{{ $checkinWin['label'] }}</span>
                                             </button>
+                                        @elseif($isBackupSlot)
+                                            <button type="button"
+                                                    @click="enterPresensi({{ $s->id }}, '{{ $schedAny?->id ?? '' }}', 'Shift {{ $s->shift_ke }}', '{{ $shiftTime }} WIB (Backup {{ $schedAny->karyawan->nama_lengkap ?? '' }})', null)"
+                                                    class="h-8 px-3 rounded-lg text-white text-[11px] font-bold shadow-2xs active:scale-95 transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                                                    style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                                                <span>Backup</span>
+                                                <ion-icon name="swap-horizontal-outline" class="text-xs"></ion-icon>
+                                            </button>
                                         @else
                                             <button type="button"
-                                                    @click="enterPresensi({{ $s->id }}, '{{ $sched?->id ?? '' }}', 'Shift {{ $s->shift_ke }}', '{{ $shiftTime }} WIB', null)"
+                                                    @click="enterPresensi({{ $s->id }}, '{{ $schedAny?->id ?? '' }}', 'Shift {{ $s->shift_ke }}', '{{ $shiftTime }} WIB', null)"
                                                     class="h-8 px-3 rounded-lg text-white text-[11px] font-bold shadow-2xs active:scale-95 transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                                                     style="background: linear-gradient(135deg, {{ $t['primary'] }}, {{ $t['primary_light'] }});">
                                                 <span>Masuk</span>
@@ -438,39 +458,19 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Qty Terjual</label>
-                                <input type="number" inputmode="numeric" name="qty_terjual" value="0" min="0" class="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 tabular-nums">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tap Layar</label>
-                                <input type="number" inputmode="numeric" name="tap_layar" value="0" min="0" class="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 tabular-nums">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">
-                                Screenshot Live <span class="text-[10px] font-normal text-slate-400">(Maks. 2MB)</span>
-                            </label>
-                            <input type="file" name="screenshot" accept="image/*" class="host-ss-input w-full h-9 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 bg-white text-slate-700">
-                            <div class="host-ss-preview hidden mt-2 p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5">
-                                <img src="" class="host-ss-thumb w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0 bg-white">
-                                <div class="min-w-0 flex-1">
-                                    <div class="host-ss-name text-[11px] font-semibold text-slate-700 truncate">-</div>
-                                    <div class="host-ss-size text-[10px] text-slate-500">-</div>
-                                </div>
-                            </div>
-                        </div>
-
                         <div class="host-gps-warn hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-800 flex items-center gap-1.5">
                             <ion-icon name="warning-outline" class="text-sm shrink-0"></ion-icon>
                             <span class="host-gps-warn-text">Menunggu sinyal GPS...</span>
                         </div>
 
+                        <div class="px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-center gap-1.5">
+                            <ion-icon name="information-circle-outline" class="text-sm text-slate-400 shrink-0"></ion-icon>
+                            <span>Laporan penjualan bisa diisi nanti melalui menu <strong>Riwayat Presensi</strong>.</span>
+                        </div>
+
                         <button type="submit" class="host-submit-btn w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                            <ion-icon name="checkmark-done-outline" class="text-base"></ion-icon>
-                            <span>Absen Pulang &amp; Kirim Laporan</span>
+                            <ion-icon name="camera-outline" class="text-base"></ion-icon>
+                            <span>Absen Pulang Sekarang (Selfie &amp; GPS)</span>
                         </button>
                     </form>
                 @endforeach

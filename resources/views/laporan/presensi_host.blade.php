@@ -153,8 +153,18 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-2 px-3 text-center font-mono-num font-semibold">{{ $r['dijadwalkan'] }}</td>
-                            <td class="py-2 px-3 text-center font-mono-num font-bold text-slate-900">{{ $r['hadir'] }}</td>
+                            <td class="py-2 px-3 text-center font-mono-num font-semibold">
+                                {{ $r['dijadwalkan'] }}
+                                @if(($r['dibackup'] ?? 0) > 0)
+                                    <div class="text-[9.5px] font-bold text-amber-600">Dibackup: {{ $r['dibackup'] }}</div>
+                                @endif
+                            </td>
+                            <td class="py-2 px-3 text-center font-mono-num font-bold text-slate-900">
+                                {{ $r['hadir'] }}
+                                @if(($r['backup_sesi'] ?? 0) > 0)
+                                    <div class="text-[9.5px] font-bold text-sky-600">+{{ $r['backup_sesi'] }} Backup</div>
+                                @endif
+                            </td>
                             <td class="py-2 px-3 text-center font-mono-num text-emerald-700 font-semibold">{{ $r['penuh'] }}</td>
                             <td class="py-2 px-3 text-center font-mono-num text-amber-700">
                                 {{ $r['pulang_cepat_sakit'] + $r['pulang_cepat_lain'] }}
@@ -264,9 +274,19 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse($sessions as $s)
+                        @php
+                            $isBackupSesi = $s->schedule && (int) $s->schedule->karyawan_id !== (int) $s->karyawan_id;
+                        @endphp
                         <tr class="hover:bg-slate-50/80">
                             <td class="py-1.5 px-3 font-mono-num font-semibold">{{ $s->tanggal->format('d/m/Y') }}</td>
-                            <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $s->karyawan->nama_lengkap ?? '-' }}</td>
+                            <td class="py-1.5 px-3">
+                                <div class="font-semibold text-slate-800">{{ $s->karyawan->nama_lengkap ?? '-' }}</div>
+                                @if($isBackupSesi)
+                                    <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[9.5px] font-bold">
+                                        Backup: {{ $s->schedule->karyawan->nama_lengkap ?? '-' }}
+                                    </span>
+                                @endif
+                            </td>
                             <td class="py-1.5 px-3 uppercase font-bold text-slate-700">{{ $s->platform }} · Shift {{ $s->shift->shift_ke ?? '-' }}</td>
                             <td class="py-1.5 px-3 text-center font-mono-num">{{ $s->jam_checkin?->format('H:i') ?? '--:--' }} – {{ $s->jam_checkout?->format('H:i') ?? 'Live' }}</td>
                             <td class="py-1.5 px-3 text-center font-mono-num">{{ $s->durasi_menit_aktual }} mnt</td>

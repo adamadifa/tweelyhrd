@@ -21,7 +21,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-bs-toggle="modal" data-bs-target="#modalLarangan"
+            <button type="button" onclick="window.dispatchEvent(new CustomEvent('larangan-create'))" data-bs-toggle="modal" data-bs-target="#modalLarangan"
                     class="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs cursor-pointer">
                 <i data-lucide="ban" class="w-3.5 h-3.5 text-rose-500"></i><span>Tambah Hari Larangan</span>
             </button>
@@ -86,7 +86,13 @@
                             <td class="py-1.5 px-3 font-semibold text-slate-800">{{ $l->nama_aturan }}</td>
                             <td class="py-1.5 px-3">
                                 <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10.5px]">
-                                    {{ $l->hari_ke ? ($hariNames[$l->hari_ke] ?? '-') : str_replace('_', ' ', ucfirst($l->tipe_aturan)) }}
+                                    @if($l->tipe_aturan === 'hari_mingguan' && $l->hari_ke)
+                                        {{ $hariNames[$l->hari_ke] ?? '-' }}
+                                    @elseif($l->tipe_aturan === 'tanggal_khusus' && $l->tanggal_khusus)
+                                        {{ $l->tanggal_khusus->format('d/m/Y') }}
+                                    @else
+                                        {{ str_replace('_', ' ', ucfirst($l->tipe_aturan)) }}
+                                    @endif
                                 </span>
                             </td>
                             <td class="py-1.5 px-3 text-slate-700 font-medium">{{ $l->berlaku_untuk }}</td>
@@ -100,10 +106,26 @@
                                 </form>
                             </td>
                             <td class="py-1.5 px-3 text-center">
-                                <form action="{{ route('kalender.larangan.destroy', $l) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
-                                </form>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button"
+                                            onclick='window.dispatchEvent(new CustomEvent("larangan-edit", { detail: @json([
+                                                "id" => $l->id,
+                                                "nama_aturan" => $l->nama_aturan,
+                                                "tipe_aturan" => $l->tipe_aturan,
+                                                "hari_ke" => (string) ($l->hari_ke ?? "1"),
+                                                "tanggal_khusus" => $l->tanggal_khusus?->format("Y-m-d") ?? "",
+                                                "berlaku_untuk" => $l->berlaku_untuk,
+                                                "dikecualikan" => $l->dikecualikan,
+                                            ]) })); bootstrap.Modal.getOrCreateInstance(document.getElementById("modalLarangan"), { backdrop: "static", keyboard: false }).show();'
+                                            class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
+                                            title="Edit Aturan">
+                                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                                    </button>
+                                    <form action="{{ route('kalender.larangan.destroy', $l) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="w-6 h-6 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer" title="Hapus"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -212,55 +234,241 @@
 </div>
 
 <!-- MODAL LARANGAN -->
+@php
+    $targetGroups = [
+        'Umum' => ['Semua Karyawan'],
+        'Kategori Kerja' => ($kategoriList ?? collect())->pluck('nama_kategori')->values()->all(),
+        'Divisi' => ($divisiList ?? collect())->pluck('nama_divisi')->map(fn ($d) => 'Divisi ' . $d)->values()->all(),
+        'Jabatan' => ($jabatanList ?? collect())->pluck('nama_jabatan')->values()->all(),
+    ];
+    $excludeGroups = [
+        'Kategori Kerja' => ($kategoriList ?? collect())->pluck('nama_kategori')->values()->all(),
+        'Divisi' => ($divisiList ?? collect())->pluck('nama_divisi')->map(fn ($d) => 'Divisi ' . $d)->values()->all(),
+        'Jabatan' => ($jabatanList ?? collect())->pluck('nama_jabatan')->values()->all(),
+    ];
+@endphp
 <div class="modal fade" id="modalLarangan" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-md modal-dialog-centered">
-        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-xl bg-white overflow-hidden">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;"
+         x-data="{
+             editId: null,
+             namaAturan: '',
+             tipe: 'hari_mingguan',
+             hariKe: '1',
+             tanggalKhusus: '',
+             openBerlaku: false,
+             searchBerlaku: '',
+             selectedBerlaku: [],
+             openKecuali: false,
+             searchKecuali: '',
+             selectedKecuali: [],
+             storeUrl: @js(route('kalender.larangan.store')),
+             updateUrlBase: @js(url('/master/kalender/larangan')),
+             toggleItem(arr, val) {
+                 const i = arr.indexOf(val);
+                 if (i >= 0) arr.splice(i, 1);
+                 else arr.push(val);
+             },
+             parseCsv(str) {
+                 if (!str) return [];
+                 return String(str).split(',').map(s => s.trim()).filter(Boolean);
+             },
+             resetForm() {
+                 this.editId = null;
+                 this.namaAturan = '';
+                 this.tipe = 'hari_mingguan';
+                 this.hariKe = '1';
+                 this.tanggalKhusus = '';
+                 this.selectedBerlaku = [];
+                 this.selectedKecuali = [];
+                 this.openBerlaku = false;
+                 this.openKecuali = false;
+                 this.searchBerlaku = '';
+                 this.searchKecuali = '';
+                 const fp = document.getElementById('laranganTanggalKhusus');
+                 if (fp?._flatpickr) fp._flatpickr.clear();
+             },
+             loadEdit(d) {
+                 this.editId = d.id;
+                 this.namaAturan = d.nama_aturan || '';
+                 this.tipe = d.tipe_aturan || 'hari_mingguan';
+                 this.hariKe = String(d.hari_ke || '1');
+                 this.tanggalKhusus = d.tanggal_khusus || '';
+                 this.selectedBerlaku = this.parseCsv(d.berlaku_untuk);
+                 this.selectedKecuali = this.parseCsv(d.dikecualikan);
+                 this.openBerlaku = false;
+                 this.openKecuali = false;
+                 this.searchBerlaku = '';
+                 this.searchKecuali = '';
+                 const fp = document.getElementById('laranganTanggalKhusus');
+                 if (fp?._flatpickr) {
+                     if (this.tanggalKhusus) fp._flatpickr.setDate(this.tanggalKhusus, true);
+                     else fp._flatpickr.clear();
+                 }
+             }
+         }"
+         @larangan-create.window="resetForm()"
+         @larangan-edit.window="loadEdit($event.detail)">
+        <div class="modal-content border border-slate-200/80 shadow-2xl rounded-2xl bg-white overflow-hidden">
             <div class="px-5 py-3.5 bg-white border-b border-slate-200/80 flex items-center justify-between">
-                <h5 class="modal-title text-sm font-bold text-slate-900 mb-0">Tambah Aturan Hari Larangan Izin</h5>
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background-color: {{ $themeColor1 }};">
+                        <i data-lucide="calendar-off" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-bold text-slate-900 mb-0" x-text="editId ? 'Edit Aturan Hari Larangan Izin' : 'Tambah Aturan Hari Larangan Izin'"></h5>
+                        <p class="text-[11px] text-slate-500 mb-0">Atur hari/tanggal larangan beserta target &amp; pengecualian</p>
+                    </div>
+                </div>
                 <button type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer" data-bs-dismiss="modal"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <div class="modal-body p-5 bg-white">
-                <form action="{{ route('kalender.larangan.store') }}" method="POST" class="space-y-3 v2-validate" novalidate>
+                <form :action="editId ? (updateUrlBase + '/' + editId) : storeUrl" method="POST" class="space-y-3.5 v2-validate" novalidate>
                     @csrf
+                    <template x-if="editId">
+                        <input type="hidden" name="_method" value="PUT">
+                    </template>
                     <div class="field-group">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Aturan <span class="text-rose-500">*</span></label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="type" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="nama_aturan" data-required="Nama aturan wajib diisi" placeholder="Contoh: Hari Event Payday" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                            <input type="text" name="nama_aturan" x-model="namaAturan" data-required="Nama aturan wajib diisi" placeholder="Contoh: Hari Event Payday" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-pink-500 transition">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tipe</label>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tipe Aturan</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i></div>
-                                <select name="tipe_aturan" class="select2 w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
-                                <option value="hari_mingguan">Hari Mingguan</option>
-                                <option value="tanggal_kembar">Tanggal Kembar</option>
-                                <option value="tanggal_khusus">Tanggal Khusus</option>
-                            </select>
+                                <select name="tipe_aturan" x-model="tipe" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-pink-500">
+                                    <option value="hari_mingguan">Hari Mingguan</option>
+                                    <option value="tanggal_kembar">Tanggal Kembar</option>
+                                    <option value="tanggal_khusus">Tanggal Khusus</option>
+                                </select>
                             </div>
                         </div>
-                        <div class="field-group">
-                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Hari Ke (1=Senin..7=Minggu)</label>
+                        <div class="field-group" x-show="tipe === 'hari_mingguan'">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Pilih Hari <span class="text-rose-500">*</span></label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar-days" class="w-3.5 h-3.5"></i></div>
-                                <input type="number" name="hari_ke" min="1" max="7" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+                                <select name="hari_ke" x-model="hariKe" :disabled="tipe !== 'hari_mingguan'" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-pink-500">
+                                    <option value="1">Senin</option>
+                                    <option value="2">Selasa</option>
+                                    <option value="3">Rabu</option>
+                                    <option value="4">Kamis</option>
+                                    <option value="5">Jumat</option>
+                                    <option value="6">Sabtu</option>
+                                    <option value="7">Minggu</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field-group" x-show="tipe === 'tanggal_khusus'" x-cloak>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Khusus <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></div>
+                                <input type="text" id="laranganTanggalKhusus" name="tanggal_khusus" x-model="tanggalKhusus" :disabled="tipe !== 'tanggal_khusus'" placeholder="Pilih tanggal..." class="flatpickr-date w-full h-[36px] pl-8 pr-3 text-xs font-mono-num rounded-lg border border-slate-200 bg-white cursor-pointer">
+                            </div>
+                        </div>
+                        <div class="field-group flex items-end" x-show="tipe === 'tanggal_kembar'" x-cloak>
+                            <div class="w-full h-[36px] px-3 rounded-lg bg-amber-50 border border-amber-200/70 text-[11px] text-amber-800 font-semibold flex items-center">
+                                Otomatis tiap 1/1, 2/2, ..., 12/12
                             </div>
                         </div>
                     </div>
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Berlaku Untuk <span class="text-rose-500">*</span></label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="users" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="berlaku_untuk" data-required="Berlaku untuk siapa wajib diisi" placeholder="Contoh: Semua Staff Kantor" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+
+                    <!-- Berlaku Untuk (Compact Searchable Multi-Select) -->
+                    <div class="field-group" @click.away="openBerlaku = false">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-slate-700">Berlaku Untuk <span class="text-rose-500">*</span></label>
+                            <span x-show="selectedBerlaku.length > 0" class="text-[10px] font-bold" style="color: {{ $themeColor1 }};" x-text="selectedBerlaku.length + ' dipilih'"></span>
+                        </div>
+                        <div @click="openBerlaku = !openBerlaku"
+                             class="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-1.5 cursor-pointer hover:border-slate-300 transition">
+                            <div class="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                                <span x-show="selectedBerlaku.length === 0" class="text-xs text-slate-400">Pilih kategori kerja / divisi / jabatan...</span>
+                                <template x-for="val in selectedBerlaku" :key="'b-' + val">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold text-white"
+                                          style="background-color: {{ $themeColor1 }};">
+                                        <span x-text="val"></span>
+                                        <button type="button" @click.stop="toggleItem(selectedBerlaku, val)" class="opacity-80 hover:opacity-100 cursor-pointer leading-none">&times;</button>
+                                    </span>
+                                </template>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="openBerlaku ? 'rotate-180' : ''"></i>
+                        </div>
+                        <template x-for="val in selectedBerlaku" :key="'hb-' + val">
+                            <input type="hidden" name="berlaku_untuk[]" :value="val">
+                        </template>
+
+                        <div x-show="openBerlaku" x-cloak class="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+                            <div class="p-2 border-b border-slate-100 bg-slate-50/70">
+                                <input type="text" x-model="searchBerlaku" placeholder="Cari kategori, divisi, atau jabatan..."
+                                       class="w-full h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-pink-500">
+                            </div>
+                            <div class="max-h-44 overflow-y-auto divide-y divide-slate-100">
+                                @foreach($targetGroups as $grpLbl => $grpOpts)
+                                    @if(!empty($grpOpts))
+                                        <div class="px-2.5 py-1.5 bg-slate-50/50 text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">{{ $grpLbl }}</div>
+                                        @foreach($grpOpts as $opt)
+                                            <button type="button"
+                                                    x-show="searchBerlaku.trim() === '' || @js(strtolower($opt)).includes(searchBerlaku.trim().toLowerCase())"
+                                                    @click="toggleItem(selectedBerlaku, @js($opt))"
+                                                    :class="selectedBerlaku.includes(@js($opt)) ? 'bg-pink-50/70 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium'"
+                                                    class="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+                                                <span>{{ $opt }}</span>
+                                                <span x-show="selectedBerlaku.includes(@js($opt))" class="text-[11px] font-extrabold" style="color: {{ $themeColor1 }};">✓</span>
+                                            </button>
+                                        @endforeach
+                                    @endif
+                                @endforeach
+                            </div>
                         </div>
                     </div>
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Dikecualikan</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="user-x" class="w-3.5 h-3.5"></i></div>
-                            <input type="text" name="dikecualikan" placeholder="Contoh: Content Creator, Host Live" class="w-full h-[36px] pl-8 pr-3 text-xs rounded-lg border border-slate-200">
+
+                    <!-- Dikecualikan (Compact Searchable Multi-Select) -->
+                    <div class="field-group" @click.away="openKecuali = false">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-bold text-slate-700">Dikecualikan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                            <span x-show="selectedKecuali.length > 0" class="text-[10px] font-bold text-slate-600" x-text="selectedKecuali.length + ' dikecualikan'"></span>
+                        </div>
+                        <div @click="openKecuali = !openKecuali"
+                             class="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-1.5 cursor-pointer hover:border-slate-300 transition">
+                            <div class="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                                <span x-show="selectedKecuali.length === 0" class="text-xs text-slate-400">Pilih yang dikecualikan (jika ada)...</span>
+                                <template x-for="val in selectedKecuali" :key="'k-' + val">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-700 text-white">
+                                        <span x-text="val"></span>
+                                        <button type="button" @click.stop="toggleItem(selectedKecuali, val)" class="opacity-80 hover:opacity-100 cursor-pointer leading-none">&times;</button>
+                                    </span>
+                                </template>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="openKecuali ? 'rotate-180' : ''"></i>
+                        </div>
+                        <template x-for="val in selectedKecuali" :key="'hk-' + val">
+                            <input type="hidden" name="dikecualikan[]" :value="val">
+                        </template>
+
+                        <div x-show="openKecuali" x-cloak class="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+                            <div class="p-2 border-b border-slate-100 bg-slate-50/70">
+                                <input type="text" x-model="searchKecuali" placeholder="Cari yang dikecualikan..."
+                                       class="w-full h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-pink-500">
+                            </div>
+                            <div class="max-h-44 overflow-y-auto divide-y divide-slate-100">
+                                @foreach($excludeGroups as $grpLbl => $grpOpts)
+                                    @if(!empty($grpOpts))
+                                        <div class="px-2.5 py-1.5 bg-slate-50/50 text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">{{ $grpLbl }}</div>
+                                        @foreach($grpOpts as $opt)
+                                            <button type="button"
+                                                    x-show="searchKecuali.trim() === '' || @js(strtolower($opt)).includes(searchKecuali.trim().toLowerCase())"
+                                                    @click="toggleItem(selectedKecuali, @js($opt))"
+                                                    :class="selectedKecuali.includes(@js($opt)) ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium'"
+                                                    class="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+                                                <span>{{ $opt }}</span>
+                                                <span x-show="selectedKecuali.includes(@js($opt))" class="text-[11px] font-extrabold text-slate-700">✓</span>
+                                            </button>
+                                        @endforeach
+                                    @endif
+                                @endforeach
+                            </div>
                         </div>
                     </div>
                     <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">

@@ -8,9 +8,18 @@ use App\Models\Jabatan;
 use App\Models\Karyawan;
 use App\Models\KategoriSop;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Spatie\Permission\Models\Role;
 
 class KaryawanController extends Controller
@@ -174,6 +183,235 @@ class KaryawanController extends Controller
         }
 
         return back()->with('success', "{$count} akun user karyawan berhasil digenerate (password default: password123).");
+    }
+
+    public function downloadImportTemplate()
+    {
+        $spreadsheet = new Spreadsheet();
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'C2185B']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+
+        $s1 = $spreadsheet->getActiveSheet();
+        $s1->setTitle('Data Karyawan');
+        $headers = [
+            'NIK *', 'Nama Lengkap *', 'Kategori Kerja *', 'Status Karyawan *',
+            'Divisi', 'Jabatan', 'Cabang', 'No HP', 'Email',
+            'Jenis Kelamin (L/P)', 'Tanggal Masuk (YYYY-MM-DD)',
+            'No KTP', 'NPWP', 'Tempat Lahir', 'Tanggal Lahir (YYYY-MM-DD)',
+            'Alamat', 'Nama Bank', 'No Rekening', 'Nama Rekening', 'Aktif (Ya/Tidak)',
+        ];
+        foreach ($headers as $ci => $h) {
+            $s1->setCellValue(Coordinate::stringFromColumnIndex($ci + 1) . '1', $h);
+        }
+        $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+        $s1->getStyle("A1:{$lastCol}1")->applyFromArray($headerStyle);
+
+        $firstDiv = Divisi::orderBy('id')->value('nama_divisi') ?? 'Operasional';
+        $firstJab = Jabatan::orderBy('id')->value('nama_jabatan') ?? 'Staff';
+        $firstCab = Cabang::where('is_aktif', true)->orderBy('id')->value('nama_cabang') ?? 'Pusat';
+        $firstKat = KategoriSop::where('is_aktif', true)->orderBy('id')->value('kode') ?? 'staff_kantor';
+
+        $sample = [
+            'EMP-099', 'Contoh Karyawan', $firstKat, 'Kontrak',
+            $firstDiv, $firstJab, $firstCab, '081234567890', 'contoh@tweely.id',
+            'P', date('Y-m-d'), '3201010101010001', '', 'Bandung', '1999-05-12',
+            'Jl. Contoh No. 10', 'BCA', '1234567890', 'Contoh Karyawan', 'Ya',
+        ];
+        foreach ($sample as $ci => $val) {
+            $s1->setCellValue(Coordinate::stringFromColumnIndex($ci + 1) . '2', $val);
+        }
+        for ($ci = 1; $ci <= count($headers); $ci++) {
+            $s1->getColumnDimension(Coordinate::stringFromColumnIndex($ci))->setAutoSize(true);
+        }
+
+        // Sheet Referensi
+        $s2 = $spreadsheet->createSheet();
+        $s2->setTitle('Referensi');
+        $s2->setCellValue('A1', 'Kode Kategori Kerja');
+        $s2->setCellValue('B1', 'Nama Kategori');
+        $s2->setCellValue('D1', 'Status Karyawan');
+        $s2->setCellValue('F1', 'Divisi');
+        $s2->setCellValue('H1', 'Jabatan');
+        $s2->setCellValue('J1', 'Cabang');
+        $s2->getStyle('A1:B1')->applyFromArray($headerStyle);
+        $s2->getStyle('D1')->applyFromArray($headerStyle);
+        $s2->getStyle('F1')->applyFromArray($headerStyle);
+        $s2->getStyle('H1')->applyFromArray($headerStyle);
+        $s2->getStyle('J1')->applyFromArray($headerStyle);
+
+        foreach (KategoriSop::where('is_aktif', true)->orderBy('id')->get() as $i => $k) {
+            $s2->setCellValue('A' . ($i + 2), $k->kode);
+            $s2->setCellValue('B' . ($i + 2), $k->nama_kategori);
+        }
+        foreach (['Tetap', 'Kontrak', 'Probation', 'Freelance'] as $i => $st) {
+            $s2->setCellValue('D' . ($i + 2), $st);
+        }
+        foreach (Divisi::orderBy('nama_divisi')->pluck('nama_divisi') as $i => $d) {
+            $s2->setCellValue('F' . ($i + 2), $d);
+        }
+        foreach (Jabatan::orderBy('nama_jabatan')->pluck('nama_jabatan') as $i => $j) {
+            $s2->setCellValue('H' . ($i + 2), $j);
+        }
+        foreach (Cabang::where('is_aktif', true)->orderBy('nama_cabang')->pluck('nama_cabang') as $i => $c) {
+            $s2->setCellValue('J' . ($i + 2), $c);
+        }
+        foreach (['A', 'B', 'D', 'F', 'H', 'J'] as $col) {
+            $s2->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, 'Template_Import_Karyawan.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function importExcel(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
+        ], [
+            'file.required' => 'Pilih file Excel/CSV terlebih dahulu.',
+            'file.mimes' => 'Format file harus .xlsx, .xls, atau .csv.',
+        ]);
+
+        try {
+            $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+        } catch (\Throwable $e) {
+            return back()->with('error', 'File Excel tidak dapat dibaca: ' . $e->getMessage());
+        }
+
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        if (count($rows) < 2) {
+            return back()->with('error', 'File Excel kosong atau tidak memiliki baris data.');
+        }
+
+        $headerRow = array_map(function ($h) {
+            $clean = strtolower(trim(str_replace('*', '', (string) $h)));
+            $clean = preg_replace('/\([^)]*\)/', '', $clean);
+            return trim((string) preg_replace('/[^a-z0-9]+/', '_', $clean), '_');
+        }, $rows[0]);
+        $colMap = array_flip(array_filter($headerRow, fn ($h) => $h !== ''));
+
+        if (!isset($colMap['nik']) || !isset($colMap['nama_lengkap'])) {
+            return back()->with('error', 'Kolom wajib "NIK" dan "Nama Lengkap" tidak ditemukan pada baris header.');
+        }
+
+        $divisiMap = Divisi::all()->mapWithKeys(fn ($d) => [strtolower(trim($d->nama_divisi)) => $d->id]);
+        $jabatanMap = Jabatan::all()->mapWithKeys(fn ($j) => [strtolower(trim($j->nama_jabatan)) => $j->id]);
+        $cabangMap = Cabang::all()->mapWithKeys(fn ($c) => [strtolower(trim($c->nama_cabang)) => $c->id]);
+        $katAll = KategoriSop::all();
+        $katByKode = $katAll->mapWithKeys(fn ($k) => [strtolower(trim($k->kode)) => $k->kode]);
+        $katByNama = $katAll->mapWithKeys(fn ($k) => [strtolower(trim($k->nama_kategori)) => $k->kode]);
+        $defaultKat = $katAll->where('is_aktif', true)->first()?->kode ?? 'staff_kantor';
+
+        $validStatuses = ['tetap' => 'Tetap', 'kontrak' => 'Kontrak', 'probation' => 'Probation', 'freelance' => 'Freelance'];
+
+        $created = 0;
+        $updated = 0;
+        $skipped = [];
+
+        DB::transaction(function () use (
+            $rows, $colMap, $divisiMap, $jabatanMap, $cabangMap,
+            $katByKode, $katByNama, $defaultKat, $validStatuses,
+            &$created, &$updated, &$skipped
+        ) {
+            foreach (array_slice($rows, 1) as $idx => $r) {
+                $rowNum = $idx + 2;
+                $get = fn (string $key): string => isset($colMap[$key]) ? trim((string) ($r[$colMap[$key]] ?? '')) : '';
+
+                $nik = strtoupper($get('nik'));
+                $nama = $get('nama_lengkap');
+                if ($nik === '' && $nama === '') {
+                    continue;
+                }
+                if ($nik === '' || $nama === '') {
+                    $skipped[] = "Baris {$rowNum}: NIK atau Nama Lengkap kosong";
+                    continue;
+                }
+
+                $katRaw = strtolower($get('kategori_kerja'));
+                $katKode = $katByKode->get($katRaw) ?? $katByNama->get($katRaw) ?? $defaultKat;
+
+                $statusRaw = strtolower($get('status_karyawan'));
+                $statusKar = $validStatuses[$statusRaw] ?? 'Kontrak';
+
+                $jkRaw = strtoupper($get('jenis_kelamin'));
+                $jk = in_array($jkRaw, ['L', 'P'], true) ? $jkRaw : null;
+
+                $aktifRaw = strtolower($get('aktif'));
+                $isAktif = $aktifRaw === '' ? true : !in_array($aktifRaw, ['tidak', 'nonaktif', '0', 'no', 'false'], true);
+
+                $email = $get('email');
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $email = null;
+                }
+
+                $payload = [
+                    'nama_lengkap' => mb_substr($nama, 0, 120),
+                    'kategori_kerja' => $katKode,
+                    'status_karyawan' => $statusKar,
+                    'divisi_id' => $divisiMap->get(strtolower($get('divisi'))),
+                    'jabatan_id' => $jabatanMap->get(strtolower($get('jabatan'))),
+                    'cabang_id' => $cabangMap->get(strtolower($get('cabang'))),
+                    'no_hp' => $get('no_hp') !== '' ? mb_substr($get('no_hp'), 0, 25) : null,
+                    'email' => $email !== '' ? $email : null,
+                    'jenis_kelamin' => $jk,
+                    'tanggal_masuk' => $this->parseExcelDate($colMap['tanggal_masuk'] ?? null, $r),
+                    'no_ktp' => $get('no_ktp') !== '' ? mb_substr($get('no_ktp'), 0, 20) : null,
+                    'npwp' => $get('npwp') !== '' ? mb_substr($get('npwp'), 0, 30) : null,
+                    'tempat_lahir' => $get('tempat_lahir') !== '' ? mb_substr($get('tempat_lahir'), 0, 80) : null,
+                    'tanggal_lahir' => $this->parseExcelDate($colMap['tanggal_lahir'] ?? null, $r),
+                    'alamat' => $get('alamat') !== '' ? $get('alamat') : null,
+                    'nama_bank' => $get('nama_bank') !== '' ? mb_substr($get('nama_bank'), 0, 50) : null,
+                    'no_rekening' => $get('no_rekening') !== '' ? mb_substr($get('no_rekening'), 0, 40) : null,
+                    'nama_rekening' => $get('nama_rekening') !== '' ? mb_substr($get('nama_rekening'), 0, 100) : null,
+                    'is_aktif' => $isAktif,
+                ];
+
+                $existing = Karyawan::where('nik', $nik)->first();
+                if ($existing) {
+                    $existing->update($payload);
+                    $updated++;
+                } else {
+                    Karyawan::create(array_merge(['nik' => $nik], $payload));
+                    $created++;
+                }
+            }
+        });
+
+        $msg = "Import selesai: {$created} karyawan ditambahkan, {$updated} diperbarui.";
+        if (!empty($skipped)) {
+            $msg .= ' Dilewati (' . count($skipped) . '): ' . implode('; ', array_slice($skipped, 0, 3));
+        }
+
+        return redirect()->route('karyawan.index')->with('success', $msg);
+    }
+
+    private function parseExcelDate(?int $colIdx, array $row): ?string
+    {
+        if ($colIdx === null || !isset($row[$colIdx]) || $row[$colIdx] === '' || $row[$colIdx] === null) {
+            return null;
+        }
+        $val = $row[$colIdx];
+        if (is_numeric($val)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $val))->toDateString();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+        try {
+            return Carbon::parse(str_replace('/', '-', trim((string) $val)))->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function createUserForKaryawan(Karyawan $karyawan, ?string $customPassword = null): array

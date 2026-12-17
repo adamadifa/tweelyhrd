@@ -82,6 +82,8 @@ Route::middleware('auth')->group(function () {
 
     // Master Data: Karyawan
     Route::middleware('permission:master.karyawan')->group(function () {
+        Route::get('/master/karyawan/import-template', [KaryawanController::class, 'downloadImportTemplate'])->name('karyawan.import-template');
+        Route::post('/master/karyawan/import', [KaryawanController::class, 'importExcel'])->name('karyawan.import');
         Route::post('/master/karyawan/generate-users', [KaryawanController::class, 'generateUsersBulk'])->name('karyawan.generate-users');
         Route::post('/master/karyawan/{karyawan}/generate-user', [KaryawanController::class, 'generateUser'])->name('karyawan.generate-user');
         Route::resource('/master/karyawan', KaryawanController::class)->except(['show']);
@@ -111,6 +113,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/master/kalender/libur', [KalenderController::class, 'storeLibur'])->name('kalender.libur.store');
         Route::delete('/master/kalender/libur/{hariLibur}', [KalenderController::class, 'destroyLibur'])->name('kalender.libur.destroy');
         Route::post('/master/kalender/larangan', [KalenderController::class, 'storeLarangan'])->name('kalender.larangan.store');
+        Route::put('/master/kalender/larangan/{larangan}', [KalenderController::class, 'updateLarangan'])->name('kalender.larangan.update');
         Route::delete('/master/kalender/larangan/{larangan}', [KalenderController::class, 'destroyLarangan'])->name('kalender.larangan.destroy');
     });
 
@@ -118,6 +121,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:pengaturan.perusahaan')->group(function () {
         Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
         Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
+        Route::post('/pengaturan/reset-data', [PengaturanController::class, 'resetData'])->name('pengaturan.reset-data');
     });
 
     Route::middleware('permission:pengaturan.aturan')->group(function () {
@@ -229,12 +233,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/operasional/host-live/laporan/{report}/cancel', [HostLiveReportController::class, 'cancelReport'])->name('host-live.laporan.cancel');
         Route::delete('/operasional/host-live/laporan/{report}', [HostLiveReportController::class, 'destroyReport'])->name('host-live.laporan.destroy');
         Route::get('/operasional/konten', [HostLiveReportController::class, 'kontenIndex'])->name('konten.index');
+        Route::get('/operasional/konten/cetak', [HostLiveReportController::class, 'cetakKonten'])->name('konten.print');
+        Route::get('/operasional/konten/export', [HostLiveReportController::class, 'exportKontenExcel'])->name('konten.export');
         Route::post('/operasional/host-live/konten', [HostLiveReportController::class, 'storeKontenGa'])->name('host-live.konten.store');
+        Route::put('/operasional/host-live/konten-video/{record}', [HostLiveReportController::class, 'updateVideoReport'])->name('host-live.konten.video.update');
+        Route::delete('/operasional/host-live/konten-video/{record}', [HostLiveReportController::class, 'destroyVideoReport'])->name('host-live.konten.video.destroy');
         Route::put('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'updateKontenGa'])->name('host-live.konten.update');
         Route::post('/operasional/host-live/konten/fetch-meta', [HostLiveReportController::class, 'fetchKontenMeta'])->name('host-live.konten.fetch-meta');
         Route::post('/operasional/host-live/konten/sync-fyp', [HostLiveReportController::class, 'syncFypByLinks'])->name('host-live.konten.sync-fyp');
         Route::post('/operasional/host-live/konten/fyp-tiers', [HostLiveReportController::class, 'saveFypTiers'])->name('host-live.konten.fyp-tiers.save');
+        Route::post('/operasional/host-live/konten/cc-fyp-tiers', [HostLiveReportController::class, 'saveCcFypTiers'])->name('host-live.konten.cc-fyp-tiers.save');
         Route::post('/operasional/host-live/konten/like-tiers', [HostLiveReportController::class, 'saveLikeTiers'])->name('host-live.konten.like-tiers.save');
+        Route::post('/operasional/host-live/konten/kategori-rates', [HostLiveReportController::class, 'saveKontenKategoriRates'])->name('host-live.konten.kategori-rates.save');
         Route::post('/operasional/host-live/konten/bulk-destroy', [HostLiveReportController::class, 'bulkDestroyKontenGa'])->name('host-live.konten.bulk-destroy');
         Route::post('/operasional/host-live/konten/reset', [HostLiveReportController::class, 'resetKontenGa'])->name('host-live.konten.reset');
         Route::delete('/operasional/host-live/konten/{record}', [HostLiveReportController::class, 'destroyKontenGa'])->name('host-live.konten.destroy');
@@ -329,9 +339,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/presensi/live', [MobilePortalController::class, 'storeLiveSesi'])->name('presensi.live');
         Route::post('/presensi/live/checkin', [MobilePortalController::class, 'checkinLiveSesi'])->name('presensi.live.checkin');
         Route::post('/presensi/live/{session}/checkout', [MobilePortalController::class, 'checkoutLiveSesi'])->name('presensi.live.checkout');
+        Route::post('/presensi/live/{session}/laporan', [MobilePortalController::class, 'storeHostLaporan'])->name('presensi.live.laporan');
         Route::get('/izin', [MobilePortalController::class, 'izin'])->name('izin');
         Route::post('/izin', [MobilePortalController::class, 'storeIzin'])->name('izin.store');
         Route::delete('/izin/{izin}', [MobilePortalController::class, 'destroyIzin'])->name('izin.destroy');
+        Route::get('/konten', [MobilePortalController::class, 'konten'])->name('konten');
+        Route::get('/konten/pdf', [MobilePortalController::class, 'kontenPdf'])->name('konten.pdf');
+        Route::get('/konten/excel', [MobilePortalController::class, 'kontenExcel'])->name('konten.excel');
+        Route::post('/konten', [MobilePortalController::class, 'storeKonten'])->name('konten.store');
+        Route::put('/konten/{record}', [MobilePortalController::class, 'updateKonten'])->name('konten.update');
+        Route::delete('/konten/{record}', [MobilePortalController::class, 'destroyKonten'])->name('konten.destroy');
         Route::get('/slip', [MobilePortalController::class, 'slip'])->name('slip');
         Route::get('/slip/{slip}/pdf', [MobilePortalController::class, 'slipPdf'])->name('slip.pdf');
         Route::get('/poin', [MobilePortalController::class, 'poin'])->name('poin');
