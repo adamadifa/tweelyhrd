@@ -108,17 +108,15 @@
                             <td class="py-1.5 px-3 text-center">
                                 <div class="inline-flex items-center gap-1">
                                     <button type="button"
-                                            onclick='window.dispatchEvent(new CustomEvent("larangan-edit", { detail: @json([
-                                                "id" => $l->id,
-                                                "nama_aturan" => $l->nama_aturan,
-                                                "tipe_aturan" => $l->tipe_aturan,
-                                                "hari_ke" => (string) ($l->hari_ke ?? "1"),
-                                                "tanggal_khusus" => $l->tanggal_khusus?->format("Y-m-d") ?? "",
-                                                "berlaku_untuk" => $l->berlaku_untuk,
-                                                "dikecualikan" => $l->dikecualikan,
-                                            ]) })); bootstrap.Modal.getOrCreateInstance(document.getElementById("modalLarangan"), { backdrop: "static", keyboard: false }).show();'
-                                            class="w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
-                                            title="Edit Aturan">
+                                            class="btnEditLarangan w-6 h-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-600 inline-flex items-center justify-center cursor-pointer"
+                                            title="Edit Aturan"
+                                            data-id="{{ $l->id }}"
+                                            data-nama="{{ $l->nama_aturan }}"
+                                            data-tipe="{{ $l->tipe_aturan }}"
+                                            data-hari="{{ $l->hari_ke ?? '1' }}"
+                                            data-tanggal="{{ $l->tanggal_khusus?->format('Y-m-d') ?? '' }}"
+                                            data-berlaku="{{ $l->berlaku_untuk }}"
+                                            data-dikecualikan="{{ $l->dikecualikan ?? '' }}">
                                         <i data-lucide="pencil" class="w-3 h-3"></i>
                                     </button>
                                     <form action="{{ route('kalender.larangan.destroy', $l) }}" method="POST" class="inline-flex m-0 p-0 delete-confirm-form">
@@ -488,6 +486,22 @@
         e.preventDefault();
         const form = this;
         Swal.fire({ title: 'Hapus data ini?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: 'Ya, Hapus!' }).then((r) => { if (r.isConfirmed) form.submit(); });
+    });
+
+    $(document).on('click', '.btnEditLarangan', function () {
+        const d = $(this).data();
+        window.dispatchEvent(new CustomEvent('larangan-edit', {
+            detail: {
+                id: d.id,
+                nama_aturan: d.nama || '',
+                tipe_aturan: d.tipe || 'hari_mingguan',
+                hari_ke: String(d.hari || '1'),
+                tanggal_khusus: d.tanggal || '',
+                berlaku_untuk: d.berlaku || '',
+                dikecualikan: d.dikecualikan || '',
+            }
+        }));
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLarangan'), { backdrop: 'static', keyboard: false }).show();
     });
 </script>
 @endpush
