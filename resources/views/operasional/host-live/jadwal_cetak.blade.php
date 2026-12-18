@@ -138,7 +138,7 @@
                 {{ $viewMode === 'roster' ? 'ROSTER JADWAL MINGGUAN HOST LIVE' : 'DAFTAR JADWAL HARIAN HOST LIVE' }}
             </h1>
             <div class="doc-sub">
-                {{ $general_setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}
+                {{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}
                 · Platform: <strong>{{ $viewMode === 'roster' ? ($platformObj?->nama ?? strtoupper($activePlatform)) : ($platform ? strtoupper($platform) : 'Semua Platform') }}</strong>
                 @if($hostFilterObj) · Filter Host: <strong>{{ $hostFilterObj->nama_lengkap }}</strong> @endif
             </div>

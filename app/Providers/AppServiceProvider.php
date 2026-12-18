@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\PengaturanPerusahaan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +18,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (
+            request()->isSecure()
+            || request()->header('x-forwarded-proto') === 'https'
+            || str_starts_with((string) config('app.url'), 'https://')
+        ) {
+            URL::forceScheme('https');
+        }
+
         Gate::before(function ($user, $ability) {
             return method_exists($user, 'hasRole') && $user->hasRole('Super Admin') ? true : null;
         });
@@ -33,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
         if (!$setting) {
             $setting = (object) [
                 'nama_aplikasi' => 'Tweely HRD',
-                'nama_perusahaan' => 'CV Tweely Jaya Group',
+                'nama_perusahaan' => 'Tweelyforbag',
                 'theme_color_1' => '#C2185B',
                 'theme_color_2' => '#880E4F',
                 'bg_admin_status' => 0,

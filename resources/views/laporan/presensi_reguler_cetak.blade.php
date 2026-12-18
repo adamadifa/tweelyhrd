@@ -59,7 +59,7 @@
         <div>
             <h1 class="doc-title">LAPORAN PRESENSI STAFF KANTOR &amp; CONTENT CREATOR</h1>
             <div class="doc-sub">
-                {{ $general_setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}
+                {{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}
                 · Kategori: <strong>{{ $kategori === 'cc' ? 'Content Creator' : ($kategori === 'staff' ? 'Manajemen / Staff' : 'Semua Kategori') }}</strong>
                 @if($karFilterObj) · Karyawan: <strong>{{ $karFilterObj->nama_lengkap }}</strong> @endif
             </div>

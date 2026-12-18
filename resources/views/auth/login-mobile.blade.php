@@ -41,8 +41,8 @@
                 <img src="{{ !empty($general_setting?->logo) ? asset('storage/' . $general_setting->logo) : asset('logo.png') }}" alt="Logo" class="w-10 h-10 object-contain">
             </div>
             <div>
-                <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Tweely HRD</h1>
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-white/80 mt-0.5">CV Tweely Jaya Group</p>
+                <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">{{ $general_setting->nama_aplikasi ?? 'Tweely HRD' }}</h1>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-white/80 mt-0.5">{{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}</p>
             </div>
         </div>
         <div class="max-w-md mx-auto mt-5 relative z-10">
@@ -149,7 +149,7 @@
         </div>
 
         <footer class="w-full max-w-md mx-auto pt-8 text-center text-[11px] text-slate-400">
-            &copy; {{ date('Y') }} CV Tweely Jaya Group &bull; Tweely HRD
+            &copy; {{ date('Y') }} {{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }} &bull; {{ $general_setting->nama_aplikasi ?? 'Tweely HRD' }}
         </footer>
     </main>
 

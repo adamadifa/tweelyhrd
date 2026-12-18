@@ -23,7 +23,7 @@
 </head>
 <body>
     <div class="header">
-        <div class="company">{{ $setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}</div>
+        <div class="company">{{ $setting->nama_perusahaan ?? 'Tweelyforbag' }}</div>
         <div class="sub">{{ $setting->alamat ?? '' }} {{ $setting->telepon ? '· Telp: ' . $setting->telepon : '' }}</div>
     </div>
 

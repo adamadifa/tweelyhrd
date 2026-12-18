@@ -66,7 +66,7 @@
         <div>
             <h1 class="doc-title">LAPORAN PRESENSI HOST LIVE</h1>
             <div class="doc-sub">
-                {{ $general_setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}
+                {{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}
                 · Platform: <strong>{{ $platform ? strtoupper($platform) : 'Semua Platform' }}</strong>
                 @if($hostFilterObj) · Host: <strong>{{ $hostFilterObj->nama_lengkap }}</strong> @endif
             </div>

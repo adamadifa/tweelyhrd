@@ -191,7 +191,7 @@
                  style="background: linear-gradient(135deg, {{ $primary }} 0%, #9D174D 100%);">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-[9.5px] font-bold uppercase tracking-widest text-white/75 mb-0.5">CV Tweely Jaya Group</p>
+                        <p class="text-[9.5px] font-bold uppercase tracking-widest text-white/75 mb-0.5">{{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}</p>
                         <h5 class="text-sm font-black tracking-tight text-white mb-0">Slip Gaji Karyawan</h5>
                     </div>
                     <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/15 flex items-center justify-center shrink-0">

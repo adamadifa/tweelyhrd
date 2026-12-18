@@ -48,7 +48,7 @@
                     {{ $general_setting->nama_aplikasi ?? 'Tweely HRD' }}
                 </span>
                 <span class="text-[9.5px] font-semibold text-white/65 tracking-wider truncate leading-tight uppercase mt-0.5">
-                    {{ $general_setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}
+                    {{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}
                 </span>
             </div>
         </a>

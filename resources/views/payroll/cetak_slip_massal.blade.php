@@ -181,7 +181,7 @@
                     <div>
                         <div class="slip-head">
                             <div>
-                                <div class="company">{{ $setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}</div>
+                                <div class="company">{{ $setting->nama_perusahaan ?? 'Tweelyforbag' }}</div>
                                 <div style="font-size:7.5px; color:#64748b;">SLIP GAJI KARYAWAN</div>
                             </div>
                             <div class="periode-tag">

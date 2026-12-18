@@ -18,7 +18,7 @@ class SopMasterSeeder extends Seeder
             ['id' => 1],
             [
                 'nama_aplikasi' => 'Tweely HRD',
-                'nama_perusahaan' => 'CV Tweely Jaya Group',
+                'nama_perusahaan' => 'Tweelyforbag',
                 'alamat' => 'Jl. Salamnunggal No. 3a, Parakannyasag, Kec. Indihiang, Kota Tasikmalaya, Jawa Barat 46151',
                 'theme_color_1' => '#C2185B',
                 'theme_color_2' => '#880E4F',

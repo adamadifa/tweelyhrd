@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('pengaturan_perusahaan', function (Blueprint $table) {
             $table->id();
             $table->string('nama_aplikasi', 80)->default('Tweely HRD');
-            $table->string('nama_perusahaan', 120)->default('CV Tweely Jaya Group');
+            $table->string('nama_perusahaan', 120)->default('Tweelyforbag');
             $table->text('alamat')->nullable();
             $table->string('telepon', 30)->nullable();
             $table->string('logo')->nullable();

@@ -136,7 +136,7 @@
                         <ion-icon name="megaphone-outline" style="font-size:20px; color:#0c5460;"></ion-icon>
                     </div>
                     <div class="min-w-0">
-                        <h4 style="font-size:13px; font-weight:700; color:#0c5460;">{{ $general_setting->nama_perusahaan ?? 'CV Tweely Jaya Group' }}</h4>
+                        <h4 style="font-size:13px; font-weight:700; color:#0c5460;">{{ $general_setting->nama_perusahaan ?? 'Tweelyforbag' }}</h4>
                         <p style="font-size:11.5px; color:#0c5460;">
                             @if($karyawan?->isHostLive())
                                 @if($sesiTerbaruHariIni && !$sesiTerbaruHariIni->jam_checkout)
