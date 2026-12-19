@@ -153,6 +153,7 @@ Route::middleware('auth')->group(function () {
     // Manajemen Akses: Users, Roles & Permissions (Presensigpsv2 style)
     Route::middleware('permission:users.view')->group(function () {
         Route::get('/pengaturan/users', [UserController::class, 'index'])->name('users.index');
+        Route::get('/pengaturan/users/export', [UserController::class, 'exportExcel'])->name('users.export');
     });
     Route::middleware('permission:users.manage')->group(function () {
         Route::post('/pengaturan/users', [UserController::class, 'store'])->name('users.store');

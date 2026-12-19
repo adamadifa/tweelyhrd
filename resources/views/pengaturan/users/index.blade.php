@@ -5,12 +5,15 @@
     $themeColor1 = $general_setting->theme_color_1 ?? '#C2185B';
     $themeColor2 = $general_setting->theme_color_2 ?? '#880E4F';
     $totalUsers = $users->count();
-    $adminCount = $users->filter(fn ($u) => $u->hasAnyRole(['Super Admin', 'Owner', 'CEO', 'HRD', 'Leader']))->count();
-    $superAdminCount = $users->filter(fn ($u) => $u->hasRole('Super Admin'))->count();
+    $adminRoles = ['Super Admin', 'Owner', 'CEO', 'HRD', 'Leader'];
+    $adminUsers = $users->filter(fn ($u) => $u->hasAnyRole($adminRoles))->values();
+    $karyawanUsers = $users->reject(fn ($u) => $u->hasAnyRole($adminRoles))->values();
+    $adminCount = $adminUsers->count();
+    $karyawanCount = $karyawanUsers->count();
 @endphp
 
 @section('content')
-<div class="w-full space-y-3.5">
+<div class="w-full space-y-3.5" x-data="{ activeTab: @js(request('tab', 'admin')) }">
 
     <!-- 1. PAGE HEADER -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
@@ -30,13 +33,20 @@
                 <span class="mx-2 text-slate-300">/</span>
                 <span class="font-bold text-slate-800">Users</span>
             </nav>
-            @can('users.manage')
-                <button type="button" id="btnAddUser"
-                        class="inline-flex items-center gap-1.5 h-[34px] px-4 text-white font-bold rounded-lg text-xs shadow-xs transition active:scale-95 cursor-pointer hover:opacity-90"
-                        style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Tambah User</span>
-                </button>
-            @endcan
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('users.export', ['q' => $q, 'role' => $roleFilter]) }}"
+                   class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Export Excel</span>
+                </a>
+                @can('users.manage')
+                    <button type="button" id="btnAddUser"
+                            class="inline-flex items-center gap-1.5 h-[34px] px-4 text-white font-bold rounded-lg text-xs shadow-xs transition active:scale-95 cursor-pointer hover:opacity-90"
+                            style="background: linear-gradient(135deg, {{ $themeColor1 }}, {{ $themeColor2 }});">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Tambah User</span>
+                    </button>
+                @endcan
+            </div>
         </div>
     </div>
 
@@ -62,18 +72,46 @@
             </div>
             <div class="p-3 sm:p-3.5 flex items-center justify-between">
                 <div class="space-y-0.5">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Super Admin</span>
-                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $superAdminCount }}</span>
-                    <span class="text-[10px] text-white/55 block">Akses penuh seluruh modul</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-white/75 block">Akun Karyawan</span>
+                    <span class="text-lg sm:text-xl font-black font-mono-num block">{{ $karyawanCount }}</span>
+                    <span class="text-[10px] text-white/55 block">Staff, Content Creator &amp; Host Live</span>
                 </div>
-                <i data-lucide="crown" class="w-9 h-9 text-white/[0.14]"></i>
+                <i data-lucide="id-card" class="w-9 h-9 text-white/[0.14]"></i>
             </div>
         </div>
     </div>
 
-    <!-- 3. FILTER TOOLBAR -->
-    <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs">
+    <!-- 3. TAB SWITCHER & FILTER TOOLBAR -->
+    <div class="rounded-xl bg-white border border-slate-200/80 p-3 shadow-2xs space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                <button type="button" @click="activeTab = 'admin'"
+                        :class="activeTab === 'admin' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                        :style="activeTab === 'admin' ? 'background-color: {{ $themeColor1 }};' : ''"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    <span>Admin &amp; Manajemen</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold"
+                          :class="activeTab === 'admin' ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'">
+                        {{ $adminCount }}
+                    </span>
+                </button>
+                <button type="button" @click="activeTab = 'karyawan'"
+                        :class="activeTab === 'karyawan' ? 'text-white shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                        :style="activeTab === 'karyawan' ? 'background-color: {{ $themeColor1 }};' : ''"
+                        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    <span>Karyawan</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-num font-bold"
+                          :class="activeTab === 'karyawan' ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'">
+                        {{ $karyawanCount }}
+                    </span>
+                </button>
+            </div>
+        </div>
+
         <form action="{{ route('users.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+            <input type="hidden" name="tab" :value="activeTab">
             <div class="sm:col-span-6 relative">
                 <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="search" class="w-3.5 h-3.5"></i></div>
                 <input type="text" name="q" value="{{ $q }}" placeholder="Cari Nama atau Email User..."
@@ -101,9 +139,10 @@
         </form>
     </div>
 
-    <!-- 4. FULL-WIDTH COMPACT CARD LIST VIEW -->
-    <div class="space-y-2">
-        @forelse($users as $u)
+    <!-- 4. FULL-WIDTH COMPACT CARD LIST VIEW (PER TAB) -->
+    @foreach(['admin' => $adminUsers, 'karyawan' => $karyawanUsers] as $tabKey => $tabUsers)
+    <div x-show="activeTab === '{{ $tabKey }}'" x-cloak class="space-y-2">
+        @forelse($tabUsers as $u)
             @php
                 $userRoles = $u->getRoleNames();
                 $isSuper = $u->hasRole('Super Admin');
@@ -123,7 +162,9 @@
                                     <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">Anda</span>
                                 @endif
                             </div>
-                            <p class="text-[11px] text-slate-500 truncate mt-0.5 mb-0 font-mono-num">{{ $u->email }}</p>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5 mb-0 font-mono-num">
+                                @if($u->username)<span class="font-bold text-slate-700">{{ '@' . $u->username }}</span> &bull; @endif{{ $u->email }}
+                            </p>
                             @if($u->karyawan)
                                 <div class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700 bg-sky-50 border border-sky-200/70 px-1.5 py-0.2 rounded">
                                     <i data-lucide="badge-check" class="w-3 h-3 shrink-0"></i>
@@ -172,6 +213,7 @@
                                     class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200/60 flex items-center justify-center transition cursor-pointer btnEditUser"
                                     data-id="{{ $u->id }}"
                                     data-name="{{ $u->name }}"
+                                    data-username="{{ $u->username ?? '' }}"
                                     data-email="{{ $u->email }}"
                                     data-roles='@json($userRoles->values())'
                                     title="Edit User">
@@ -192,11 +234,12 @@
         @empty
             <div class="py-12 text-center bg-white rounded-xl border border-slate-200/80 shadow-2xs">
                 <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2"><i data-lucide="users" class="w-5 h-5"></i></div>
-                <h4 class="text-sm font-bold text-slate-800">User tidak ditemukan</h4>
+                <h4 class="text-sm font-bold text-slate-800">User {{ $tabKey === 'admin' ? 'Admin & Manajemen' : 'Karyawan' }} tidak ditemukan</h4>
                 <p class="text-xs text-slate-400 mt-0.5">Ubah filter pencarian atau tambahkan user baru.</p>
             </div>
         @endforelse
     </div>
+    @endforeach
 </div>
 
 <!-- MODAL TAMBAH / EDIT USER -->
@@ -231,12 +274,22 @@
                         </div>
                     </div>
 
-                    <div class="field-group">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Email Login <span class="text-rose-500">*</span></label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="mail" class="w-3.5 h-3.5"></i></div>
-                            <input type="email" name="email" id="u_email" data-required="Email wajib diisi" placeholder="email@tweely.id"
-                                   class="w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Username Login</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="at-sign" class="w-3.5 h-3.5"></i></div>
+                                <input type="text" name="username" id="u_username" placeholder="Contoh: salma (opsional)"
+                                       class="w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Email Login <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="mail" class="w-3.5 h-3.5"></i></div>
+                                <input type="email" name="email" id="u_email" data-required="Email wajib diisi" placeholder="email@tweely.id"
+                                       class="w-full h-[36px] pl-8 pr-3 text-xs font-semibold rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-[var(--theme-color-1)]/20 focus:border-[var(--theme-color-1)] transition">
+                            </div>
                         </div>
                     </div>
 
@@ -304,6 +357,7 @@
         $('#formUser').attr('action', '/pengaturan/users/' + d.id);
         $('#userMethod').val('PUT');
         $('#u_name').val(d.name);
+        $('#u_username').val(d.username || '');
         $('#u_email').val(d.email);
         $('#u_password').val('').removeAttr('data-required');
         $('#u_pass_req').addClass('hidden');

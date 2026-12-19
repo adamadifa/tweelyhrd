@@ -79,12 +79,12 @@
                 @csrf
 
                 <div>
-                    <label for="email" class="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+                    <label for="email" class="block text-xs font-bold text-slate-700 mb-1.5">Email / Username / NIK</label>
                     <div class="relative">
-                        <ion-icon name="mail-outline" class="text-base text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></ion-icon>
-                        <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus
-                               autocomplete="email" inputmode="email"
-                               placeholder="nama@tweely.id"
+                        <ion-icon name="person-outline" class="text-base text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></ion-icon>
+                        <input type="text" id="email" name="email" value="{{ old('email') }}" required autofocus
+                               autocomplete="username" autocapitalize="none"
+                               placeholder="Masukkan email, username, atau NIK"
                                class="w-full h-12 pl-10 pr-4 text-sm font-medium text-slate-900 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-slate-400 focus:outline-none transition">
                     </div>
                 </div>

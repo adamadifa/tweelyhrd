@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Jenssegers\Agent\Agent;
@@ -21,11 +22,26 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string'],
             'password' => ['required'],
+        ], [
+            'email.required' => 'Email, username, atau NIK wajib diisi.',
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        $loginInput = trim((string) $credentials['email']);
+        $loginLower = strtolower($loginInput);
+
+        $matchedUser = User::whereRaw('LOWER(email) = ?', [$loginLower])
+            ->orWhereRaw('LOWER(username) = ?', [$loginLower])
+            ->orWhereHas('karyawan', fn ($q) => $q->whereRaw('LOWER(nik) = ?', [$loginLower]))
+            ->first();
+
+        $attemptOk = $matchedUser && Auth::attempt([
+            'email' => $matchedUser->email,
+            'password' => $credentials['password'],
+        ], $request->boolean('remember'));
+
+        if ($attemptOk) {
             $request->session()->regenerate();
             $user = Auth::user();
             if ($user && !$user->can('dashboard.view')) {
@@ -40,7 +56,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'Email atau password tidak sesuai.',
+            'email' => 'Email / username atau password tidak sesuai.',
         ])->onlyInput('email');
     }
 

@@ -440,6 +440,16 @@ class KaryawanController extends Controller
             }
         }
 
+        $nikClean = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', trim((string) $karyawan->nik)));
+        $firstWord = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', explode(' ', trim((string) $karyawan->nama_lengkap))[0] ?? ''));
+        $baseUsername = $nikClean !== '' ? $nikClean : ($firstWord !== '' ? $firstWord : 'user' . $karyawan->id);
+        $username = $baseUsername;
+        $suffix = 2;
+        while (User::where('username', $username)->exists()) {
+            $username = $baseUsername . $suffix;
+            $suffix++;
+        }
+
         $password = $customPassword ?: 'password123';
         $isHost = in_array(strtolower((string) $karyawan->kategori_kerja), ['host_live', 'hl'], true)
             || str_contains(strtolower((string) KategoriSop::where('kode', $karyawan->kategori_kerja)->value('nama_kategori')), 'host');
@@ -449,6 +459,7 @@ class KaryawanController extends Controller
         $user = User::create([
             'name' => $karyawan->nama_lengkap,
             'email' => $email,
+            'username' => $username,
             'password' => Hash::make($password),
         ]);
         $user->syncRoles([$roleName]);
