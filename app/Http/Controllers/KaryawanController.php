@@ -79,7 +79,7 @@ class KaryawanController extends Controller
         }
 
         Karyawan::create($data);
-        return redirect()->route('karyawan.index')->with('success', 'Data karyawan berhasil ditambahkan.');
+        return $this->redirectToIndex('Data karyawan berhasil ditambahkan.');
     }
 
     public function edit(Karyawan $karyawan)
@@ -105,7 +105,7 @@ class KaryawanController extends Controller
         }
 
         $karyawan->update($data);
-        return redirect()->route('karyawan.index')->with('success', 'Data karyawan berhasil diperbarui.');
+        return $this->redirectToIndex('Data karyawan berhasil diperbarui.');
     }
 
     public function destroy(Karyawan $karyawan)
@@ -114,7 +114,18 @@ class KaryawanController extends Controller
             Storage::disk('public')->delete($karyawan->foto);
         }
         $karyawan->delete();
-        return redirect()->route('karyawan.index')->with('success', 'Data karyawan berhasil dihapus.');
+        return $this->redirectToIndex('Data karyawan berhasil dihapus.');
+    }
+
+    private function redirectToIndex(string $message)
+    {
+        $query = [];
+        $prev = url()->previous();
+        if ($prev && ($qs = parse_url($prev, PHP_URL_QUERY))) {
+            parse_str($qs, $query);
+        }
+
+        return redirect()->route('karyawan.index', $query)->with('success', $message);
     }
 
     private function validateKaryawan(Request $request, ?int $ignoreId = null): array
