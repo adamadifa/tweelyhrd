@@ -43,7 +43,9 @@ class KaryawanController extends Controller
         $stats = [
             'total' => Karyawan::count(),
             'aktif' => Karyawan::where('is_aktif', true)->count(),
-            'tanpa_akun' => Karyawan::whereNull('user_id')->where('is_aktif', true)->count(),
+            'tanpa_akun' => Karyawan::where('is_aktif', true)
+                ->where(fn ($qr) => $qr->whereNull('user_id')->orWhereDoesntHave('user'))
+                ->count(),
             'staff_kantor' => Karyawan::whereIn('kategori_kerja', Karyawan::staffRegulerCodes())->count(),
             'content_creator' => Karyawan::whereIn('kategori_kerja', Karyawan::contentCreatorCodes())->count(),
             'host_live' => Karyawan::whereIn('kategori_kerja', Karyawan::hostLiveCodes())->count(),
@@ -181,7 +183,9 @@ class KaryawanController extends Controller
 
     public function generateUsersBulk()
     {
-        $targets = Karyawan::whereNull('user_id')->where('is_aktif', true)->get();
+        $targets = Karyawan::where('is_aktif', true)
+            ->where(fn ($q) => $q->whereNull('user_id')->orWhereDoesntHave('user'))
+            ->get();
 
         if ($targets->isEmpty()) {
             return back()->with('error', 'Semua karyawan aktif sudah memiliki akun user.');

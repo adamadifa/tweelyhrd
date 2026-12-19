@@ -30,17 +30,17 @@
                 <span class="font-bold text-slate-800">Karyawan</span>
             </nav>
             <div class="flex flex-wrap items-center gap-2">
-                @if(($stats['tanpa_akun'] ?? 0) > 0)
-                    <form action="{{ route('karyawan.generate-users') }}" method="POST" class="inline-flex m-0">
-                        @csrf
-                        <button type="submit"
-                                class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer"
-                                title="Generate akun user untuk semua karyawan aktif yang belum punya akun">
-                            <i data-lucide="user-plus" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
-                            <span>Generate Akun ({{ $stats['tanpa_akun'] }})</span>
-                        </button>
-                    </form>
-                @endif
+                <form action="{{ route('karyawan.generate-users') }}" method="POST" class="inline-flex m-0"
+                      onsubmit="return confirm('Generate akun user untuk {{ $stats['tanpa_akun'] ?? 0 }} karyawan aktif yang belum memiliki akun? (Password default: password123)');">
+                    @csrf
+                    <button type="submit"
+                            @disabled(($stats['tanpa_akun'] ?? 0) === 0)
+                            class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer"
+                            title="Generate akun user untuk semua karyawan aktif yang belum punya akun">
+                        <i data-lucide="user-plus" class="w-3.5 h-3.5" style="color: {{ $themeColor1 }};"></i>
+                        <span>Generate All User ({{ $stats['tanpa_akun'] ?? 0 }})</span>
+                    </button>
+                </form>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#modalImportKaryawan"
                         class="inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition cursor-pointer">
                     <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
