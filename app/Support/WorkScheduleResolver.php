@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\HariLibur;
 use App\Models\JadwalKerjaMingguan;
 use App\Models\JadwalKerjaTanggal;
 use App\Models\JamKerja;
@@ -44,6 +45,15 @@ class WorkScheduleResolver
             return self::formatFromRecord($karyawan, 'tanggal', $override->is_libur, $override->jamKerja, $hariKe);
         }
 
+        $libur = HariLibur::where('is_aktif', true)
+            ->whereDate('tanggal', $tglStr)
+            ->get()
+            ->first(fn ($h) => $h->appliesToKaryawan($karyawan));
+
+        if ($libur) {
+            return self::formatLibur($karyawan, $libur->nama_libur, $hariKe);
+        }
+
         $weekly = JadwalKerjaMingguan::with('jamKerja')
             ->where('karyawan_id', $karyawan->id)
             ->where('hari_ke', $hariKe)
@@ -84,6 +94,12 @@ class WorkScheduleResolver
             ->groupBy('karyawan_id')
             ->map(fn ($rows) => $rows->keyBy('hari_ke'));
 
+        $liburByDate = HariLibur::where('is_aktif', true)
+            ->whereDate('tanggal', '>=', $start->toDateString())
+            ->whereDate('tanggal', '<=', $end->toDateString())
+            ->get()
+            ->groupBy(fn ($h) => $h->tanggal->format('Y-m-d'));
+
         $result = [];
         foreach ($list as $kar) {
             $karOverrides = $overrides->get($kar->id, collect());
@@ -95,6 +111,8 @@ class WorkScheduleResolver
 
                 if ($ov = $karOverrides->get($tglStr)) {
                     $result[$kar->id][$tglStr] = self::formatFromRecord($kar, 'tanggal', $ov->is_libur, $ov->jamKerja, $hariKe);
+                } elseif ($libur = $liburByDate->get($tglStr, collect())->first(fn ($h) => $h->appliesToKaryawan($kar))) {
+                    $result[$kar->id][$tglStr] = self::formatLibur($kar, $libur->nama_libur, $hariKe);
                 } elseif ($wk = $karWeeklies->get($hariKe)) {
                     $result[$kar->id][$tglStr] = self::formatFromRecord($kar, 'mingguan', $wk->is_libur, $wk->jamKerja, $hariKe);
                 } else {
@@ -104,6 +122,17 @@ class WorkScheduleResolver
         }
 
         return $result;
+    }
+
+    private static function formatLibur(Karyawan $karyawan, string $namaLibur, int $hariKe): array
+    {
+        $def = self::defaultFor($karyawan, $hariKe);
+        return array_merge($def, [
+            'source' => 'hari_libur',
+            'nama' => $namaLibur,
+            'is_libur' => true,
+            'jam_kerja_id' => null,
+        ]);
     }
 
     private static function formatFromRecord(Karyawan $karyawan, string $source, bool $isLibur, ?JamKerja $jk, int $hariKe): array

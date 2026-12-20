@@ -237,16 +237,23 @@
                 </div>
             </div>
 
-            <div class="field-group">
-                <label class="{{ $labelClass }}">Cabang / Lokasi Kantor</label>
-                <div class="relative">
-                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 z-10"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></div>
-                    <select name="cabang_id" class="{{ $selectClass }}">
-                        <option value="">-- Pilih Cabang --</option>
-                        @foreach($cabangList ?? [] as $cb)
-                            <option value="{{ $cb->id }}" @selected(old('cabang_id', $item->cabang_id ?? '') == $cb->id)>{{ $cb->nama_cabang }}</option>
-                        @endforeach
-                    </select>
+            @php
+                $selectedCabangIds = collect(old('cabang_ids', $item ? ($item->cabangs->pluck('id')->all() ?: ($item->cabang_id ? [$item->cabang_id] : [])) : []))->map(fn ($id) => (int) $id)->all();
+            @endphp
+            <div class="field-group sm:col-span-2">
+                <label class="{{ $labelClass }}">Lokasi Cabang Absen <span class="text-slate-400 font-normal">(Bisa pilih lebih dari 1)</span></label>
+                <div class="flex flex-wrap gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 max-h-40 overflow-y-auto">
+                    @forelse($cabangList ?? [] as $cb)
+                        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200/80 hover:border-pink-300 cursor-pointer text-xs font-semibold text-slate-700 shadow-2xs transition">
+                            <input type="checkbox" name="cabang_ids[]" value="{{ $cb->id }}"
+                                   @checked(in_array((int) $cb->id, $selectedCabangIds, true))
+                                   class="w-3.5 h-3.5 rounded border-slate-300 text-pink-600 focus:ring-pink-500 shrink-0">
+                            <span class="whitespace-nowrap">{{ $cb->nama_cabang }}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono-num font-bold text-slate-500 shrink-0">{{ $cb->radius_cabang }}m</span>
+                        </label>
+                    @empty
+                        <span class="text-[11px] text-slate-400">Belum ada cabang aktif.</span>
+                    @endforelse
                 </div>
             </div>
 

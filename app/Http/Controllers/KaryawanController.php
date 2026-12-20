@@ -73,6 +73,11 @@ class KaryawanController extends Controller
     public function store(Request $request)
     {
         $data = $this->validateKaryawan($request);
+        $cabangIds = collect($data['cabang_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        unset($data['cabang_ids']);
+        if (!empty($cabangIds)) {
+            $data['cabang_id'] = $cabangIds[0];
+        }
         $data['nik'] = strtoupper($data['nik']);
         $data['is_aktif'] = $request->boolean('is_aktif', true);
 
@@ -80,12 +85,14 @@ class KaryawanController extends Controller
             $data['foto'] = $request->file('foto')->store('karyawan', 'public');
         }
 
-        Karyawan::create($data);
+        $created = Karyawan::create($data);
+        $created->cabangs()->sync($cabangIds);
         return $this->redirectToIndex('Data karyawan berhasil ditambahkan.');
     }
 
     public function edit(Karyawan $karyawan)
     {
+        $karyawan->load('cabangs');
         $divisiList = Divisi::orderBy('nama_divisi')->get();
         $jabatanList = Jabatan::orderBy('nama_jabatan')->get();
         $cabangList = Cabang::where('is_aktif', true)->orderBy('nama_cabang')->get();
@@ -96,6 +103,9 @@ class KaryawanController extends Controller
     public function update(Request $request, Karyawan $karyawan)
     {
         $data = $this->validateKaryawan($request, $karyawan->id);
+        $cabangIds = collect($data['cabang_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values()->all();
+        unset($data['cabang_ids']);
+        $data['cabang_id'] = !empty($cabangIds) ? $cabangIds[0] : null;
         $data['nik'] = strtoupper($data['nik']);
         $data['is_aktif'] = $request->boolean('is_aktif');
 
@@ -107,6 +117,7 @@ class KaryawanController extends Controller
         }
 
         $karyawan->update($data);
+        $karyawan->cabangs()->sync($cabangIds);
         return $this->redirectToIndex('Data karyawan berhasil diperbarui.');
     }
 
@@ -155,6 +166,8 @@ class KaryawanController extends Controller
             'divisi_id' => ['nullable', 'exists:divisi,id'],
             'jabatan_id' => ['nullable', 'exists:jabatan,id'],
             'cabang_id' => ['nullable', 'exists:cabang,id'],
+            'cabang_ids' => ['nullable', 'array'],
+            'cabang_ids.*' => ['integer', 'exists:cabang,id'],
             'kategori_kerja' => ['required', 'exists:kategori_sop,kode'],
             'warna_badge' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'status_karyawan' => ['required', 'in:Tetap,Kontrak,Probation,Freelance'],

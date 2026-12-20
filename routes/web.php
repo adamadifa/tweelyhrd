@@ -111,8 +111,13 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:master.kalender')->group(function () {
         Route::get('/master/kalender', [KalenderController::class, 'index'])->name('kalender.index');
         Route::post('/master/kalender/libur', [KalenderController::class, 'storeLibur'])->name('kalender.libur.store');
+        Route::post('/master/kalender/libur/bulk-destroy', [KalenderController::class, 'bulkDestroyLibur'])->name('kalender.libur.bulk-destroy');
+        Route::put('/master/kalender/libur/{hariLibur}', [KalenderController::class, 'updateLibur'])->name('kalender.libur.update');
         Route::delete('/master/kalender/libur/{hariLibur}', [KalenderController::class, 'destroyLibur'])->name('kalender.libur.destroy');
+        Route::post('/master/kalender/libur-batch/{batchCode}/toggle', [KalenderController::class, 'toggleLiburBatch'])->name('kalender.libur.batch-toggle');
+        Route::delete('/master/kalender/libur-batch/{batchCode}', [KalenderController::class, 'destroyLiburBatch'])->name('kalender.libur.batch-destroy');
         Route::post('/master/kalender/larangan', [KalenderController::class, 'storeLarangan'])->name('kalender.larangan.store');
+        Route::post('/master/kalender/larangan/bulk-destroy', [KalenderController::class, 'bulkDestroyLarangan'])->name('kalender.larangan.bulk-destroy');
         Route::put('/master/kalender/larangan/{larangan}', [KalenderController::class, 'updateLarangan'])->name('kalender.larangan.update');
         Route::delete('/master/kalender/larangan/{larangan}', [KalenderController::class, 'destroyLarangan'])->name('kalender.larangan.destroy');
     });

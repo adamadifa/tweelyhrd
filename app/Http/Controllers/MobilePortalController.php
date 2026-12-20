@@ -227,8 +227,15 @@ class MobilePortalController extends Controller
         $sesiHariIni = $karyawan
             ? HostLiveSession::with(['shift', 'report'])->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->get()
             : collect();
-        $hariLiburHariIni = HariLibur::where('is_aktif', true)->whereDate('tanggal', $today)->first();
-        $cabang = $karyawan?->cabang ?? Cabang::where('is_aktif', true)->first();
+        $hariLiburHariIni = HariLibur::where('is_aktif', true)
+            ->whereDate('tanggal', $today)
+            ->get()
+            ->first(fn ($h) => $karyawan ? $h->appliesToKaryawan($karyawan) : false);
+        $cabangList = $karyawan ? $karyawan->allowedCabangs() : collect();
+        if ($cabangList->isEmpty()) {
+            $cabangList = Cabang::where('is_aktif', true)->limit(1)->get();
+        }
+        $cabang = $cabangList->first();
         $absen4xAktif = ($karyawan?->isStaffReguler() ?? false) && Policy::enabled('absen_4x_aktif', true);
         $ccJamMasuk = Policy::time('cc_jam_masuk', '09:00');
         $ccJamPulang = Policy::time('cc_jam_pulang', '17:00');
@@ -252,6 +259,7 @@ class MobilePortalController extends Controller
             'sesiHariIni',
             'hariLiburHariIni',
             'cabang',
+            'cabangList',
             'absen4xAktif',
             'ccJamMasuk',
             'ccJamPulang',
@@ -320,7 +328,7 @@ class MobilePortalController extends Controller
         }
 
         $fotoPath = $this->saveBase64Selfie($request->input('foto_selfie'), $karyawan->nik . '-' . $today . '-' . ($existing ? 'out' : 'in'));
-        $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
+        $cabang = $this->resolveTargetCabang($request, $karyawan);
         $jarakMeter = $this->hitungJarakMeter($request->input('lokasi'), $cabang?->lokasi_cabang);
 
         if (!$existing) {
@@ -763,13 +771,33 @@ class MobilePortalController extends Controller
         return $this->validateRadiusGps($request, $karyawan, 'host_validasi_radius_aktif', true);
     }
 
+    private function resolveTargetCabang(Request $request, Karyawan $karyawan): ?Cabang
+    {
+        $allowed = $karyawan->allowedCabangs();
+        $selectedId = (int) $request->input('cabang_id', 0);
+        if ($selectedId > 0 && $allowed->isNotEmpty()) {
+            $found = $allowed->firstWhere('id', $selectedId);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return $allowed->first() ?? Cabang::where('is_aktif', true)->first();
+    }
+
     private function validateRadiusGps(Request $request, Karyawan $karyawan, string $policyKey, bool $default = true): ?string
     {
+        $selectedId = (int) $request->input('cabang_id', 0);
+        $allowed = $karyawan->allowedCabangs();
+        if ($selectedId > 0 && $allowed->isNotEmpty() && !$allowed->contains('id', $selectedId)) {
+            return 'Lokasi cabang tidak terdaftar untuk akun Anda.';
+        }
+
         if (!Policy::enabled($policyKey, $default)) {
             return null;
         }
 
-        $cabang = $karyawan->cabang ?? Cabang::where('is_aktif', true)->first();
+        $cabang = $this->resolveTargetCabang($request, $karyawan);
         if ($cabang && $cabang->lokasi_cabang) {
             $lokasi = trim((string) $request->input('lokasi', ''));
             if ($lokasi === '') {
@@ -777,7 +805,7 @@ class MobilePortalController extends Controller
             }
             $jarak = $this->hitungJarakMeter($lokasi, $cabang->lokasi_cabang);
             if ($jarak !== null && $jarak > (int) $cabang->radius_cabang) {
-                return "Posisi Anda berada di luar radius cabang ({$jarak}m / maks {$cabang->radius_cabang}m).";
+                return "Posisi Anda berada di luar radius cabang {$cabang->nama_cabang} ({$jarak}m / maks {$cabang->radius_cabang}m).";
             }
         }
 

@@ -381,6 +381,22 @@
 
         {{-- Panel Aksi Putih Bersih di Dalam Card Tema --}}
         <div class="relative z-10 bg-white rounded-t-2xl p-3.5 space-y-3">
+            @if(($cabangList ?? collect())->count() > 1)
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 shrink-0">
+                        <ion-icon name="business-outline" class="text-sm" style="color: {{ $t['primary'] }};"></ion-icon>
+                        <span>Lokasi Absen</span>
+                    </div>
+                    <select id="selectCabangAbsen"
+                            class="flex-1 min-w-0 h-8 px-2.5 text-xs font-bold text-slate-800 rounded-lg border border-slate-200 bg-white focus:outline-none">
+                        @foreach($cabangList as $cb)
+                            <option value="{{ $cb->id }}" @selected(($cabang?->id ?? null) == $cb->id)>
+                                {{ $cb->nama_cabang }} (maks {{ $cb->radius_cabang }}m)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             @if($karyawan?->isHostLive())
                 {{-- MODE CHECK-IN (BELUM ABSEN MASUK) --}}
                 <div x-show="!activeSessionId" x-cloak class="space-y-3">
@@ -400,6 +416,7 @@
                         <input type="hidden" name="host_schedule_id" x-bind:value="selectedScheduleId">
                         <input type="hidden" name="foto_selfie" class="host-selfie-input">
                         <input type="hidden" name="lokasi" class="host-lokasi-input">
+                        <input type="hidden" name="cabang_id" value="{{ $cabang?->id }}" class="selected-cabang-input">
                         <div class="host-gps-warn hidden px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-800 flex items-center gap-1.5">
                             <ion-icon name="warning-outline" class="text-sm shrink-0"></ion-icon>
                             <span class="host-gps-warn-text">Menunggu sinyal GPS...</span>
@@ -434,6 +451,7 @@
                         @csrf
                         <input type="hidden" name="foto_selfie" class="host-selfie-input">
                         <input type="hidden" name="lokasi" class="host-lokasi-input">
+                        <input type="hidden" name="cabang_id" value="{{ $cabang?->id }}" class="selected-cabang-input">
                         <input type="hidden" name="alasan_sakit" value="0" class="host-alasan-sakit-input">
                         <input type="hidden" name="is_cohost" value="0" class="host-cohost-input">
                         <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs">
@@ -500,6 +518,7 @@
                     @csrf
                     <input type="hidden" name="foto_selfie" id="fotoSelfieInput">
                     <input type="hidden" name="lokasi" id="lokasiInput">
+                    <input type="hidden" name="cabang_id" value="{{ $cabang?->id }}" class="selected-cabang-input">
                     @if(!$presensiHariIni)
                         @if(!($windowMasuk['allowed'] ?? true))
                             <button type="button" disabled class="w-full h-11 rounded-xl bg-slate-200 text-slate-500 text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
@@ -567,16 +586,26 @@
     const jarakBadge = document.getElementById('jarakBadge');
     let camReady = false;
 
-    const cabangCoord = "{{ $cabang->lokasi_cabang ?? '-7.327400,108.220700' }}".split(',').map(Number);
-    const cabangRadius = {{ (int) ($cabang->radius_cabang ?? 100) }};
-    let mMap = null, userMarker = null;
+    const cabangOptions = @js(($cabangList ?? collect())->mapWithKeys(fn ($cb) => [
+        $cb->id => [
+            'id' => $cb->id,
+            'nama' => $cb->nama_cabang,
+            'coord' => array_map('floatval', explode(',', $cb->lokasi_cabang ?: '-7.327400,108.220700')),
+            'radius' => (int) ($cb->radius_cabang ?? 100),
+        ],
+    ]));
+    let activeCabangId = {{ (int) ($cabang->id ?? 0) }};
+    let cabangCoord = "{{ $cabang->lokasi_cabang ?? '-7.327400,108.220700' }}".split(',').map(Number);
+    let cabangRadius = {{ (int) ($cabang->radius_cabang ?? 100) }};
+    let mMap = null, userMarker = null, cabangMarker = null, cabangCircle = null;
+    let currentUserLatLng = null;
 
     if (window.L && document.getElementById('mobileMap')) {
         mMap = L.map('mobileMap', { zoomControl: false, attributionControl: false }).setView(cabangCoord, 16);
         window.mMapInstance = mMap;
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mMap);
-        L.marker(cabangCoord).addTo(mMap).bindPopup("{{ $cabang->nama_cabang ?? 'Kantor' }}");
-        L.circle(cabangCoord, {
+        cabangMarker = L.marker(cabangCoord).addTo(mMap).bindPopup("{{ $cabang->nama_cabang ?? 'Kantor' }}");
+        cabangCircle = L.circle(cabangCoord, {
             radius: cabangRadius,
             color: "{{ $t['primary'] }}",
             fillColor: "{{ $t['primary'] }}",
@@ -593,6 +622,61 @@
         return Math.round(2 * R * Math.asin(Math.sqrt(a)));
     }
 
+    function refreshRadiusState() {
+        if (!currentUserLatLng) return;
+        const [uLat, uLng] = currentUserLatLng;
+        const dist = calcDistanceMeters(uLat, uLng, cabangCoord[0], cabangCoord[1]);
+        const inRadius = dist <= cabangRadius;
+        if (jarakBadge) {
+            const cbName = cabangOptions[activeCabangId]?.nama || 'Kantor';
+            jarakBadge.textContent = `${cbName}: ${dist} m · ${inRadius ? 'Dalam Radius' : 'Luar Radius'} (${cabangRadius}m)`;
+            jarakBadge.className = 'px-2.5 py-1 rounded-lg text-[10.5px] font-semibold tabular-nums truncate ' + (inRadius ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700');
+        }
+        const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
+        document.querySelectorAll('.host-gps-warn').forEach(w => {
+            const txt = w.querySelector('.host-gps-warn-text');
+            if (!inRadius) {
+                w.classList.remove('hidden');
+                if (txt) txt.textContent = `Posisi Anda ${dist}m dari cabang (luar radius ${cabangRadius}m).`;
+            } else {
+                w.classList.add('hidden');
+            }
+        });
+        if (enforceRadius) {
+            document.querySelectorAll('.host-submit-btn').forEach(btn => {
+                btn.disabled = !inRadius;
+                btn.classList.toggle('opacity-50', !inRadius);
+                btn.classList.toggle('cursor-not-allowed', !inRadius);
+            });
+        }
+    }
+
+    function selectCabang(id) {
+        const opt = cabangOptions[id];
+        if (!opt) return;
+        activeCabangId = Number(id);
+        cabangCoord = opt.coord;
+        cabangRadius = opt.radius;
+        document.querySelectorAll('.selected-cabang-input').forEach(el => { el.value = activeCabangId; });
+        const selEl = document.getElementById('selectCabangAbsen');
+        if (selEl && Number(selEl.value) !== activeCabangId) selEl.value = String(activeCabangId);
+
+        if (mMap && cabangMarker && cabangCircle) {
+            cabangMarker.setLatLng(cabangCoord).bindPopup(opt.nama);
+            cabangCircle.setLatLng(cabangCoord).setRadius(cabangRadius);
+            if (currentUserLatLng) {
+                mMap.fitBounds([cabangCoord, currentUserLatLng], { padding: [24, 24], maxZoom: 17 });
+            } else {
+                mMap.setView(cabangCoord, 16);
+            }
+        }
+        refreshRadiusState();
+    }
+
+    document.getElementById('selectCabangAbsen')?.addEventListener('change', function () {
+        selectCabang(Number(this.value));
+    });
+
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
             .then(stream => { video.srcObject = stream; camReady = true; })
@@ -605,39 +689,32 @@
         navigator.geolocation.getCurrentPosition(
             pos => {
                 const uLat = pos.coords.latitude, uLng = pos.coords.longitude;
+                currentUserLatLng = [uLat, uLng];
                 const coord = uLat.toFixed(6) + ',' + uLng.toFixed(6);
                 if (lokasiInput) lokasiInput.value = coord;
                 document.querySelectorAll('.host-lokasi-input').forEach(el => { el.value = coord; });
                 if (gpsBadge) {
                     gpsBadge.innerHTML = '<ion-icon name="location" class="text-xs text-emerald-400"></ion-icon><span>GPS Aktif</span>';
                 }
-                const dist = calcDistanceMeters(uLat, uLng, cabangCoord[0], cabangCoord[1]);
-                const inRadius = dist <= cabangRadius;
-                if (jarakBadge) {
-                    jarakBadge.textContent = `${dist} m · ${inRadius ? 'Dalam Radius' : 'Luar Radius'} (${cabangRadius}m)`;
-                    jarakBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-md tabular-nums ' + (inRadius ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700');
-                }
-                const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
-                document.querySelectorAll('.host-gps-warn').forEach(w => {
-                    const txt = w.querySelector('.host-gps-warn-text');
-                    if (!inRadius) {
-                        w.classList.remove('hidden');
-                        if (txt) txt.textContent = `Posisi Anda ${dist}m dari cabang (luar radius ${cabangRadius}m).`;
-                    } else {
-                        w.classList.add('hidden');
-                    }
-                });
-                if (enforceRadius) {
-                    document.querySelectorAll('.host-submit-btn').forEach(btn => {
-                        btn.disabled = !inRadius;
-                        btn.classList.toggle('opacity-50', !inRadius);
-                        btn.classList.toggle('cursor-not-allowed', !inRadius);
+
+                // Auto-pilih cabang terdekat jika ada multi-cabang
+                const optionList = Object.values(cabangOptions);
+                if (optionList.length > 1) {
+                    let best = optionList[0], bestDist = Infinity;
+                    optionList.forEach(o => {
+                        const d = calcDistanceMeters(uLat, uLng, o.coord[0], o.coord[1]);
+                        if (d < bestDist) { bestDist = d; best = o; }
                     });
+                    if (best && best.id !== activeCabangId) {
+                        selectCabang(best.id);
+                    }
                 }
+
                 if (mMap) {
                     userMarker = L.circleMarker([uLat, uLng], { radius: 7, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 }).addTo(mMap).bindPopup('Lokasi Anda');
                     mMap.fitBounds([cabangCoord, [uLat, uLng]], { padding: [24, 24], maxZoom: 17 });
                 }
+                refreshRadiusState();
             },
             () => {
                 if (gpsBadge) {
