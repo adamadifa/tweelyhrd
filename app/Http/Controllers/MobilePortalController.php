@@ -40,6 +40,30 @@ use Illuminate\Support\Facades\Storage;
 
 class MobilePortalController extends Controller
 {
+    private function resolveActiveRegulerPresensi(Karyawan $karyawan, string $today): ?Presensi
+    {
+        $todayRec = Presensi::where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->first();
+        if ($todayRec) {
+            return $todayRec;
+        }
+
+        $yesterday = Carbon::parse($today)->subDay();
+        $yestRec = Presensi::with('jamKerja')
+            ->where('karyawan_id', $karyawan->id)
+            ->whereDate('tanggal', $yesterday->toDateString())
+            ->whereNull('jam_pulang')
+            ->first();
+
+        if ($yestRec) {
+            $schedYest = $this->scheduledTimes($karyawan, $yesterday);
+            if (($yestRec->jamKerja?->lintas_hari ?? false) || !empty($schedYest['lintas_hari'])) {
+                return $yestRec;
+            }
+        }
+
+        return null;
+    }
+
     private function scheduledTimes(Karyawan $karyawan, ?Carbon $tanggal = null): array
     {
         $res = WorkScheduleResolver::resolveFor($karyawan, $tanggal ?? now());
@@ -101,9 +125,7 @@ class MobilePortalController extends Controller
         $bulan = now()->format('Y-m');
         $today = now()->toDateString();
 
-        $presensiHariIni = $karyawan
-            ? Presensi::where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->first()
-            : null;
+        $presensiHariIni = $karyawan ? $this->resolveActiveRegulerPresensi($karyawan, $today) : null;
 
         $jadwalHariIni = $karyawan
             ? HostSchedule::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->get()
@@ -209,9 +231,7 @@ class MobilePortalController extends Controller
         $karyawan = $this->currentKaryawan();
         $today = now()->toDateString();
 
-        $presensiHariIni = $karyawan
-            ? Presensi::where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->first()
-            : null;
+        $presensiHariIni = $karyawan ? $this->resolveActiveRegulerPresensi($karyawan, $today) : null;
 
         $platforms = MasterPlatform::where('is_aktif', true)->orderBy('urutan')->orderBy('nama')->get();
         $shifts = HostShift::where('is_aktif', true)->orderBy('shift_ke')->get();
@@ -221,11 +241,25 @@ class MobilePortalController extends Controller
         $semuaJadwalHariIni = HostSchedule::with(['shift', 'karyawan'])->whereDate('tanggal', $today)->get();
         $semuaSesiHariIni = HostLiveSession::with('karyawan')->whereDate('tanggal', $today)->get();
 
+        $yesterday = now()->subDay()->toDateString();
         $sesiTerbaruHariIni = $karyawan
-            ? HostLiveSession::with('shift')->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->orderByDesc('id')->first()
+            ? HostLiveSession::with('shift')
+                ->where('karyawan_id', $karyawan->id)
+                ->where(function ($q) use ($today, $yesterday) {
+                    $q->whereDate('tanggal', $today)
+                        ->orWhere(fn ($sub) => $sub->whereDate('tanggal', $yesterday)->whereNull('jam_checkout'));
+                })
+                ->orderByDesc('id')
+                ->first()
             : null;
         $sesiHariIni = $karyawan
-            ? HostLiveSession::with(['shift', 'report'])->where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->get()
+            ? HostLiveSession::with(['shift', 'report'])
+                ->where('karyawan_id', $karyawan->id)
+                ->where(function ($q) use ($today, $yesterday) {
+                    $q->whereDate('tanggal', $today)
+                        ->orWhere(fn ($sub) => $sub->whereDate('tanggal', $yesterday)->whereNull('jam_checkout'));
+                })
+                ->get()
             : collect();
         $hariLiburHariIni = HariLibur::where('is_aktif', true)
             ->whereDate('tanggal', $today)
@@ -312,9 +346,10 @@ class MobilePortalController extends Controller
         $today = now()->toDateString();
         $now = now();
         $nowTime = $now->format('H:i:s');
-        $existing = Presensi::where('karyawan_id', $karyawan->id)->whereDate('tanggal', $today)->first();
+        $existing = $this->resolveActiveRegulerPresensi($karyawan, $today);
 
-        $sched = $this->scheduledTimes($karyawan, $now);
+        $schedDate = $existing?->tanggal ?? $now;
+        $sched = $this->scheduledTimes($karyawan, $schedDate);
 
         if (!$existing) {
             $winIn = $this->evalRelativeWindow($sched['masuk'], 'absen_masuk_sebelum_menit', 'absen_masuk_setelah_menit', $now);
@@ -371,15 +406,13 @@ class MobilePortalController extends Controller
                 return back()->with('error', "Absen pulang hanya dibuka pukul {$winOut['label']} WIB.");
             }
 
+            $baseDateStr = $existing->tanggal?->format('Y-m-d') ?? $today;
             $batasPulangStr = $sched['pulang'] . ':00';
-            $pulang = Carbon::parse($today . ' ' . $nowTime);
-            $masukRef = Carbon::parse($today . ' ' . $sched['masuk'] . ':00');
-            $batasPulang = Carbon::parse($today . ' ' . $batasPulangStr);
+            $pulang = $now->copy();
+            $masukRef = Carbon::parse($baseDateStr . ' ' . $sched['masuk'] . ':00');
+            $batasPulang = Carbon::parse($baseDateStr . ' ' . $batasPulangStr);
             if (!empty($sched['lintas_hari']) && $batasPulang->lessThanOrEqualTo($masukRef)) {
                 $batasPulang->addDay();
-                if ($pulang->lessThan($masukRef)) {
-                    $pulang->addDay();
-                }
             }
             $menitLembur = $pulang->greaterThan($batasPulang) ? (int) $batasPulang->diffInMinutes($pulang) : 0;
             $isPulangCepatTanpaIzin = false;
@@ -518,9 +551,10 @@ class MobilePortalController extends Controller
         ]);
 
         $today = now()->toDateString();
+        $yesterday = now()->subDay()->toDateString();
         $activeOther = HostLiveSession::with('shift')
             ->where('karyawan_id', $karyawan->id)
-            ->whereDate('tanggal', $today)
+            ->whereDate('tanggal', '>=', $yesterday)
             ->whereNull('jam_checkout')
             ->first();
 
