@@ -302,7 +302,7 @@
                 <span id="jarakBadge" class="px-2.5 py-1 rounded-lg bg-slate-900/60 backdrop-blur-sm text-white text-[10.5px] font-medium tabular-nums truncate">
                     {{ $cabang->nama_cabang ?? 'Kantor' }} ({{ $cabang->radius_cabang ?? 100 }}m)
                 </span>
-                <span id="gpsBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/60 backdrop-blur-sm text-white/95 text-[10.5px] font-medium shrink-0">
+                <span id="gpsBadge" role="button" tabindex="0" class="pointer-events-auto cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/60 backdrop-blur-sm text-white/95 text-[10.5px] font-medium shrink-0 active:scale-95 transition">
                     <ion-icon name="location-outline" class="text-xs"></ion-icon>
                     <span>Mencari GPS...</span>
                 </span>
@@ -738,18 +738,21 @@
     });
 
     if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            pos => {
-                const uLat = pos.coords.latitude, uLng = pos.coords.longitude;
-                currentUserLatLng = [uLat, uLng];
-                const coord = uLat.toFixed(6) + ',' + uLng.toFixed(6);
-                if (lokasiInput) lokasiInput.value = coord;
-                document.querySelectorAll('.host-lokasi-input').forEach(el => { el.value = coord; });
-                if (gpsBadge) {
-                    gpsBadge.innerHTML = '<ion-icon name="location" class="text-xs text-emerald-400"></ion-icon><span>GPS Aktif</span>';
-                }
+        let autoPickedCabang = false;
+        const handleGpsPos = pos => {
+            const uLat = pos.coords.latitude, uLng = pos.coords.longitude;
+            const acc = Math.round(pos.coords.accuracy || 0);
+            currentUserLatLng = [uLat, uLng];
+            const coord = uLat.toFixed(6) + ',' + uLng.toFixed(6);
+            if (lokasiInput) lokasiInput.value = coord;
+            document.querySelectorAll('.host-lokasi-input').forEach(el => { el.value = coord; });
+            if (gpsBadge) {
+                const accNote = acc > 0 ? ` ±${acc}m` : '';
+                gpsBadge.innerHTML = `<ion-icon name="location" class="text-xs ${acc > 150 ? 'text-amber-300' : 'text-emerald-400'}"></ion-icon><span>GPS${accNote}</span>`;
+            }
 
-                // Auto-pilih cabang terdekat jika ada multi-cabang
+            if (!autoPickedCabang) {
+                autoPickedCabang = true;
                 const optionList = Object.values(cabangOptions);
                 if (optionList.length > 1) {
                     let best = optionList[0], bestDist = Infinity;
@@ -761,31 +764,73 @@
                         selectCabang(best.id);
                     }
                 }
+            }
 
-                if (mMap) {
+            if (mMap) {
+                if (userMarker) {
+                    userMarker.setLatLng([uLat, uLng]);
+                } else {
                     userMarker = L.circleMarker([uLat, uLng], { radius: 7, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 }).addTo(mMap).bindPopup('Lokasi Anda');
-                    mMap.fitBounds([cabangCoord, [uLat, uLng]], { padding: [24, 24], maxZoom: 17 });
                 }
-                refreshRadiusState();
-            },
-            () => {
-                if (gpsBadge) {
-                    gpsBadge.innerHTML = '<ion-icon name="location-outline" class="text-xs text-amber-300"></ion-icon><span>GPS Off</span>';
-                }
-                const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
+                mMap.fitBounds([cabangCoord, [uLat, uLng]], { padding: [24, 24], maxZoom: 17 });
+            }
+            refreshRadiusState();
+
+            if (acc > 150) {
                 document.querySelectorAll('.host-gps-warn').forEach(w => {
                     const txt = w.querySelector('.host-gps-warn-text');
-                    w.classList.remove('hidden');
-                    if (txt) txt.textContent = 'GPS tidak aktif. Pastikan izin lokasi browser diizinkan.';
+                    if (txt && !w.classList.contains('hidden')) {
+                        txt.textContent += ` (Akurasi ±${acc}m — di iPhone pastikan Lokasi Tepat / Precise Location aktif)`;
+                    }
                 });
-                if (enforceRadius) {
-                    document.querySelectorAll('.host-submit-btn').forEach(btn => {
-                        btn.disabled = true;
-                        btn.classList.add('opacity-50', 'cursor-not-allowed');
-                    });
-                }
             }
-        );
+        };
+
+        let lastGpsErrorCode = null;
+        const gpsGeoOptions = {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+        };
+
+        const handleGpsErr = (err) => {
+            if (currentUserLatLng) return;
+            lastGpsErrorCode = err?.code ?? null;
+            const isDenied = lastGpsErrorCode === 1;
+            if (gpsBadge) {
+                gpsBadge.innerHTML = isDenied
+                    ? '<ion-icon name="location-outline" class="text-xs text-rose-300"></ion-icon><span>GPS Ditolak · Tap</span>'
+                    : '<ion-icon name="location-outline" class="text-xs text-amber-300"></ion-icon><span>GPS Off · Tap Ulang</span>';
+            }
+            const enforceRadius = {{ \App\Support\Policy::enabled('host_validasi_radius_aktif', true) ? 'true' : 'false' }};
+            const warnText = isDenied
+                ? 'Izin lokasi ditolak browser. Buka Pengaturan Safari/iPhone lalu izinkan Lokasi & Lokasi Akurat.'
+                : 'GPS tidak aktif atau sinyal lemah. Aktifkan GPS perangkat lalu tap GPS Off untuk coba ulang.';
+            document.querySelectorAll('.host-gps-warn').forEach(w => {
+                const txt = w.querySelector('.host-gps-warn-text');
+                w.classList.remove('hidden');
+                if (txt) txt.textContent = warnText;
+            });
+            if (enforceRadius) {
+                document.querySelectorAll('.host-submit-btn').forEach(btn => {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                });
+            }
+        };
+
+        if (gpsBadge) {
+            gpsBadge.addEventListener('click', () => {
+                if (currentUserLatLng) return;
+                if (lastGpsErrorCode === 1) {
+                    alert('Izin lokasi ditolak di browser.\n\nDi iPhone Safari:\n1. Pengaturan iPhone → Privasi & Keamanan → Layanan Lokasi (ON) → Situs Web Safari (Saat Menggunakan App + Lokasi Akurat ON).\n2. Di Safari tap ikon di kiri URL → Pengaturan Situs Web → Lokasi: Izinkan, lalu muat ulang.');
+                }
+                gpsBadge.innerHTML = '<ion-icon name="location-outline" class="text-xs animate-pulse"></ion-icon><span>Mencari GPS...</span>';
+                navigator.geolocation.getCurrentPosition(handleGpsPos, handleGpsErr, gpsGeoOptions);
+            });
+        }
+
+        navigator.geolocation.watchPosition(handleGpsPos, handleGpsErr, gpsGeoOptions);
     }
 
     document.getElementById('selfieFile')?.addEventListener('change', function (e) {
