@@ -289,7 +289,11 @@
          @else
              style="height: 44vh; min-height: 280px;"
          @endif>
-        <video id="selfieVideo" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
+        <video id="selfieVideo" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1); -webkit-transform: scaleX(-1);"></video>
+        <button type="button" id="camTapPlayBtn" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/70 text-white text-xs font-bold gap-1.5 cursor-pointer">
+            <ion-icon name="videocam-outline" class="text-2xl text-pink-300"></ion-icon>
+            <span>Ketuk untuk tampilkan kamera</span>
+        </button>
         <canvas id="selfieCanvas" class="hidden"></canvas>
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/20"></div>
 
@@ -677,13 +681,61 @@
         selectCabang(Number(this.value));
     });
 
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
-            .then(stream => { video.srcObject = stream; camReady = true; })
-            .catch(() => fallback.classList.remove('hidden'));
-    } else {
-        fallback.classList.remove('hidden');
+    const camTapPlayBtn = document.getElementById('camTapPlayBtn');
+    let activeCamStream = null;
+
+    function tryPlayCameraVideo() {
+        if (!video) return;
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        const p = video.play();
+        if (p && typeof p.then === 'function') {
+            p.then(() => {
+                camTapPlayBtn?.classList.add('hidden');
+            }).catch(() => {
+                camTapPlayBtn?.classList.remove('hidden');
+            });
+        }
     }
+
+    camTapPlayBtn?.addEventListener('click', function () {
+        if (!activeCamStream && navigator.mediaDevices?.getUserMedia) {
+            startCamera();
+        } else {
+            tryPlayCameraVideo();
+        }
+    });
+
+    function startCamera() {
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+            fallback?.classList.remove('hidden');
+            return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' } }, audio: false })
+            .then(stream => {
+                activeCamStream = stream;
+                video.srcObject = stream;
+                camReady = true;
+                fallback?.classList.add('hidden');
+                video.onloadedmetadata = () => tryPlayCameraVideo();
+                tryPlayCameraVideo();
+                setTimeout(() => {
+                    if (video.paused || video.videoWidth === 0) {
+                        camTapPlayBtn?.classList.remove('hidden');
+                    }
+                }, 1500);
+            })
+            .catch(() => fallback?.classList.remove('hidden'));
+    }
+
+    startCamera();
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && activeCamStream) {
+            tryPlayCameraVideo();
+        }
+    });
 
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
